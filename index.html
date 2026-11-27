@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>FreelanceHub – Projects from ₹1K to ₹100 Cr</title>
+  <meta name="description" content="Discover freelance projects and tenders from ₹1,000 to ₹100 Crore. Filter by budget tier, category and platform, and jump to live listings on Upwork, Freelancer, Fiverr, GeM, CPPP and more." />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>₹</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="#" data-view="projects"><span class="brand-mark">₹</span> FreelanceHub</a>
+      <nav class="nav">
+        <button class="nav-btn active" data-view="projects">Projects</button>
+        <button class="nav-btn" data-view="platforms">Platforms</button>
+        <button class="nav-btn" data-view="saved">Saved <span id="savedCount" class="pill">0</span></button>
+      </nav>
+      <div class="top-actions">
+        <button id="themeToggle" class="icon-btn" title="Toggle theme" aria-label="Toggle theme">◐</button>
+        <button id="postBtn" class="btn primary">+ Post a project</button>
+      </div>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="wrap">
+      <h1>Every freelance project,<br /><span class="grad">from ₹1K to ₹100 Crore.</span></h1>
+      <p class="lead">Browse gigs, retainers, enterprise contracts and government tenders in one place, then go straight to live listings on the platforms that post them.</p>
+      <div class="tiers" id="tierChips"></div>
+    </div>
+  </section>
+
+  <main class="wrap">
+    <!-- PROJECTS VIEW -->
+    <section id="view-projects" class="view">
+      <div class="layout">
+        <aside class="filters">
+          <div class="field">
+            <label for="q">Search</label>
+            <input id="q" type="search" placeholder="e.g. React, logo, tender…" />
+          </div>
+          <div class="field">
+            <label>Budget range</label>
+            <div class="range-readout"><span id="minOut">₹1K</span> – <span id="maxOut">₹100 Cr</span></div>
+            <input id="minRange" type="range" min="0" max="100" value="0" />
+            <input id="maxRange" type="range" min="0" max="100" value="100" />
+          </div>
+          <div class="field">
+            <label for="cat">Category</label>
+            <select id="cat"><option value="">All categories</option></select>
+          </div>
+          <div class="field">
+            <label>Engagement type</label>
+            <div class="seg" id="typeSeg">
+              <button data-type="" class="on">All</button>
+              <button data-type="Fixed">Fixed</button>
+              <button data-type="Hourly">Hourly</button>
+              <button data-type="Tender">Tender</button>
+            </div>
+          </div>
+          <div class="field">
+            <label for="sort">Sort by</label>
+            <select id="sort">
+              <option value="budget-desc">Budget: high → low</option>
+              <option value="budget-asc">Budget: low → high</option>
+              <option value="newest">Newest</option>
+            </select>
+          </div>
+          <button id="reset" class="btn ghost full">Reset filters</button>
+        </aside>
+
+        <div class="results">
+          <div class="results-head">
+            <div id="resultCount" class="muted"></div>
+          </div>
+          <div id="list" class="grid"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PLATFORMS VIEW -->
+    <section id="view-platforms" class="view hidden">
+      <h2 class="section-title">Where these projects live</h2>
+      <p class="muted">Marketplaces and procurement portals, with the budget range each one usually covers.</p>
+      <div id="platformList" class="grid platforms"></div>
+    </section>
+
+    <!-- SAVED VIEW -->
+    <section id="view-saved" class="view hidden">
+      <h2 class="section-title">Saved projects</h2>
+      <div id="savedList" class="grid"></div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap muted">
+      Listings are representative of projects posted on public marketplaces and tender portals. Use <b>Find live listings</b> to see current openings on each platform.
+      Projects you post are stored in your browser.
+    </div>
+  </footer>
+
+  <!-- Detail modal -->
+  <dialog id="detail" class="modal"></dialog>
+
+  <!-- Post modal -->
+  <dialog id="postModal" class="modal">
+    <form id="postForm" method="dialog" class="post-form">
+      <h3>Post a project</h3>
+      <label>Title<input name="title" required maxlength="120" /></label>
+      <div class="row">
+        <label>Category<select name="category" id="postCat" required></select></label>
+        <label>Type<select name="type"><option>Fixed</option><option>Hourly</option><option>Tender</option></select></label>
+      </div>
+      <div class="row">
+        <label>Min budget (₹)<input name="min" type="number" min="1000" max="1000000000" required /></label>
+        <label>Max budget (₹)<input name="max" type="number" min="1000" max="1000000000" required /></label>
+      </div>
+      <div class="row">
+        <label>Duration<input name="duration" placeholder="e.g. 2 weeks" /></label>
+        <label>Location<input name="location" placeholder="Remote" /></label>
+      </div>
+      <label>Skills (comma separated)<input name="skills" placeholder="React, Node.js" /></label>
+      <label>Description<textarea name="description" rows="4" required></textarea></label>
+      <p id="postError" class="error"></p>
+      <div class="actions">
+        <button type="button" class="btn ghost" id="postCancel">Cancel</button>
+        <button type="submit" class="btn primary">Publish</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
