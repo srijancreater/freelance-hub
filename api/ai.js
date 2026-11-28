@@ -13,7 +13,7 @@ const TN_QUERIES = ["artificial intelligence", "machine learning", "AI", "AI bas
 const STRONG_AI = /\b(artificial[- ]intelligence|machine[- ]learning|deep[- ]learning|ai[- ](based|enabled|driven|powered|tools?|models?|solutions?|analytics|chatbot)|computer[- ]vision|chat ?bots?|llms?|large language models?|generative ai|gen ?ai|natural[- ]language processing|nlp|neural networks?|predictive (analytics|models?|maintenance))\b/i;
 
 // A notice-text match only counts when the tender itself is digital / data / technology work.
-const DIGITAL = /\b(software|system|digital|data|analytics|it|ict|portal|platform|mis|e-?governance|technology|application|app|integrat\w*|cloud|cyber|dashboard|monitoring|imaging|surveillance|smart|automation|command (and|&) control)\b/i;
+const DIGITAL = /\b(software|digital|data|analytics|ict|portal|platform|mis|e-?governance|application|app|integrator|cloud|cyber|dashboard|imaging|surveillance|command (and|&) control)\b/i;
 const NOT_AI = /\bno[- ]ai\b|\bwithout ai\b|\bnot ai\b/i;
 
 module.exports = handler(async (req, res) => {
