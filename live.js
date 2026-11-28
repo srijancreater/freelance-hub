@@ -59,6 +59,7 @@
         <h3>${esc(it.title.length > 140 ? it.title.slice(0, 140) + "…" : it.title)}</h3>
         <div class="idline">Notice ${esc(it.platformId)}${it.reference ? " · Ref " + esc(it.reference) : ""}</div>
         <div class="meta"><span>🏛 ${esc(it.organization || it.projectName || "Govt. of India agency")}</span></div>
+        ${it.aiMatch && it.aiMatch !== "title" ? `<div class="meta"><span>✨ Notice mentions “${esc(it.aiMatch)}”</span></div>` : ""}
         <div class="meta"><span>📅 Deadline ${fmtDate(it.closes)}${it.closes ? " · " + daysLeft(it.closes) : ""}</span><span>📋 ${esc(it.method || it.noticeType)}</span></div>
         <div class="card-foot">
           <span class="muted">Published ${fmtDate(it.posted)}</span>

@@ -12,6 +12,10 @@ const TN_QUERIES = ["artificial intelligence", "machine learning", "AI", "AI bas
 // In long notice text, only unambiguous AI phrases count (a bare "AI" could be noise there).
 const STRONG_AI = /\b(artificial[- ]intelligence|machine[- ]learning|deep[- ]learning|ai[- ](based|enabled|driven|powered|tools?|models?|solutions?|analytics|chatbot)|computer[- ]vision|chat ?bots?|llms?|large language models?|generative ai|gen ?ai|natural[- ]language processing|nlp|neural networks?|predictive (analytics|models?|maintenance))\b/i;
 
+// A notice-text match only counts when the tender itself is digital / data / technology work.
+const DIGITAL = /\b(software|system|digital|data|analytics|it|ict|portal|platform|mis|e-?governance|technology|application|app|integrat\w*|cloud|cyber|dashboard|monitoring|imaging|surveillance|smart|automation|command (and|&) control)\b/i;
+const NOT_AI = /\bno[- ]ai\b|\bwithout ai\b|\bnot ai\b/i;
+
 module.exports = handler(async (req, res) => {
   const rate = await inrPerUsd();
 
@@ -25,7 +29,7 @@ module.exports = handler(async (req, res) => {
     for (const p of r.value.result.projects || []) {
       const it = fl.normalize(p, rate, false);
       const text = [it.title, ...it.skills].join(" ");
-      if (it.category === "Artificial Intelligence" || isAI(text)) freelance.set(it.id, it);
+      if ((it.category === "Artificial Intelligence" || isAI(text)) && !NOT_AI.test(it.title)) freelance.set(it.id, it);
     }
   }
 
@@ -43,7 +47,7 @@ module.exports = handler(async (req, res) => {
     if (r.status !== "fulfilled") continue;
     for (const n of r.value.procnotices || []) {
       const it = tn.normalize(n);
-      const m = isAI(it.title) ? ["title"] : htmlToText(n.notice_text).match(STRONG_AI);
+      const m = isAI(it.title) ? ["title"] : DIGITAL.test(it.title) ? htmlToText(n.notice_text).match(STRONG_AI) : null;
       if (m) { it.aiMatch = m[0]; tenders.set(it.id, it); }
     }
   }
