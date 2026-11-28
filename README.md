@@ -11,6 +11,11 @@ A fast, zero-dependency web app for discovering freelance projects and tenders a
 | Enterprise | ₹1 Cr – ₹10 Cr |
 | Mega | ₹10 Cr – ₹100 Cr |
 
+## Live data
+- **Live Freelance**: open projects from the Freelancer.com public API (`/api/freelance`), with the real project ID, budget converted to ₹, bid count, average bid, closing date, skills, full description and a direct **Apply** link.
+- **Govt Tenders**: World Bank-financed tenders from Indian central & state agencies (`/api/tenders`), with notice ID, bid reference number, buyer, contact, deadline, notice text, and **past winners**: every contract already awarded under the same funding project, with the winning bidder, contract value and competing bidders.
+- CPPP and GeM don't publish a public data feed, so the app links to them directly.
+
 ## Features
 - 67 representative projects across 13 categories (web, mobile, design, AI, marketing, CAD, govt. tenders…)
 - Log-scale budget slider, tier chips, search, category, engagement type and sort
@@ -21,9 +26,9 @@ A fast, zero-dependency web app for discovering freelance projects and tenders a
 
 ## Run locally
 ```bash
-python3 -m http.server 8000
+npx vercel dev
 ```
-Open http://localhost:8000.
+The `/api` routes are Vercel serverless functions. A plain static server (`python3 -m http.server`) still serves the Budget Guide, but the live tabs need the functions.
 
 ## Deploy
 Static site, so no build step. Import the repo in Vercel and deploy with the default settings.

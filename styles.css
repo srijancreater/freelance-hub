@@ -181,3 +181,4 @@ h4.sec { margin: 22px 0 4px; }
   .facts { grid-template-columns: 1fr; }
   .facts dt { border-bottom: 0; padding-bottom: 2px; }
 }
+@media (max-width: 600px) { .mobile-nav { display: flex; flex-wrap: wrap; } .mobile-nav .nav-btn { flex: 1 1 30%; font-size: 13px; padding: 8px 6px; } }

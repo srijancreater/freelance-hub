@@ -6,7 +6,7 @@ const { getJSON, send, handler, inrPerUsd, int } = require("./_lib");
 const BASE = "https://www.freelancer.com/api/projects/0.1/projects";
 
 function normalize(p, rate, full) {
-  const toInr = v => (v == null ? null : Math.round(v * (p.currency?.exchange_rate || 1) * rate));
+  const toInr = v => (v == null ? null : p.currency?.code === "INR" ? Math.round(v) : Math.round(v * (p.currency?.exchange_rate || 1) * rate));
   const closes = p.time_submitted && p.bidperiod ? (p.time_submitted + p.bidperiod * 86400) * 1000 : null;
   const up = p.upgrades || {};
   return {

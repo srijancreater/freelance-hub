@@ -211,7 +211,7 @@
         ["Buyer website", it.contactWeb ? `<a href="${esc(/^https?:/i.test(it.contactWeb) ? it.contactWeb : "https://" + it.contactWeb)}" target="_blank" rel="noopener">${esc(it.contactWeb)} ↗</a>` : null],
         ["Funding project", it.projectId ? `<a href="${esc(it.projectUrl)}" target="_blank" rel="noopener">${esc(it.projectId)}</a> · ${esc(it.projectName || "")}` : null],
         ["Country", esc(it.country || "India")],
-        ["Estimated value", "Not stated in the notice. See the bidding document on the official notice."]
+        ["Estimated value", "Not a separate field. It's usually given in the notice text below or in the bidding document."]
       ])}
       ${it.noticeText && it.noticeText.length > 60 ? `<h4 class="sec">Notice text</h4><p class="desc">${esc(it.noticeText)}</p>` : ""}
       <h4 class="sec">Past winners on this project (${pastAwards.length})</h4>
@@ -305,6 +305,7 @@
   }
 
   function onView(v) {
+    $("#tierChips").classList.toggle("hidden", v === "tenders");
     if (v === "live" && !fl.loaded && !fl.loading) loadFl(true);
     if (v === "tenders" && !tn.loaded && !tn.loading) loadTn(true);
   }
