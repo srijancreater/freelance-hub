@@ -61,7 +61,12 @@ function parseAward(n, rate) {
       amount: price ? parseFloat(price[2].replace(/,/g, "")) : null
     };
   });
-  const winners = parseBidders(sectionAfter("Awarded Bidder\\(s\\):", ["Evaluated Bidder", "Rejected Bidder"]));
+  const dedupe = list => Object.values(list.reduce((m, b) => {
+    const k = b.name.toUpperCase();
+    m[k] = m[k] ? { ...m[k], country: m[k].country || b.country, currency: m[k].currency || b.currency, amount: m[k].amount ?? b.amount } : b;
+    return m;
+  }, {}));
+  const winners = dedupe(parseBidders(sectionAfter("Awarded Bidder\\(s\\):", ["Evaluated Bidder", "Rejected Bidder"])));
   const evaluated = parseBidders(sectionAfter("Evaluated Bidder\\(s\\):", ["Rejected Bidder", "Awarded Bidder"]));
   const rejected = parseBidders(sectionAfter("Rejected Bidder\\(s\\):", ["Evaluated Bidder", "Awarded Bidder"]));
   const date = html.match(/Date Notification of Award Issued[\s\S]*?(\d{4}\/\d{2}\/\d{2})/i);
@@ -97,8 +102,10 @@ module.exports = handler(async (req, res) => {
 
     let pastAwards = [];
     if (n.project_id) {
-      const a = await getJSON(`${API}?format=json&rows=25&project_id_exact=${encodeURIComponent(n.project_id)}&notice_type_exact=Contract%20Award&srt=noticedate&order=desc&fl=id,bid_reference_no,bid_description,notice_text,noticedate`).catch(() => ({ procnotices: [] }));
-      pastAwards = (a.procnotices || []).map(x => parseAward(x, rate)).filter(x => x.winners.length);
+      const a = await getJSON(`${API}?format=json&rows=40&project_id=${encodeURIComponent(n.project_id)}&notice_type_exact=Contract%20Award&srt=noticedate&order=desc&fl=id,project_id,bid_reference_no,bid_description,notice_text,noticedate`).catch(() => ({ procnotices: [] }));
+      pastAwards = (a.procnotices || [])
+        .filter(x => x.project_id === n.project_id) // safety: only awards under this exact funding project
+        .map(x => parseAward(x, rate)).filter(x => x.winners.length).slice(0, 25);
       // If this notice itself was awarded, surface it first.
       const own = pastAwards.findIndex(x => item.reference && x.reference === item.reference);
       if (own > 0) pastAwards.unshift(...pastAwards.splice(own, 1));
