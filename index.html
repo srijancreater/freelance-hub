@@ -13,9 +13,11 @@
 <body>
   <header class="topbar">
     <div class="wrap topbar-inner">
-      <a class="brand" href="#" data-view="projects"><span class="brand-mark">₹</span> FreelanceHub</a>
+      <a class="brand" href="#" data-view="live"><span class="brand-mark">₹</span> FreelanceHub</a>
       <nav class="nav">
-        <button class="nav-btn active" data-view="projects">Projects</button>
+        <button class="nav-btn active" data-view="live">Live Freelance</button>
+        <button class="nav-btn" data-view="tenders">Govt Tenders</button>
+        <button class="nav-btn" data-view="projects">Budget Guide</button>
         <button class="nav-btn" data-view="platforms">Platforms</button>
         <button class="nav-btn" data-view="saved">Saved <span id="savedCount" class="pill">0</span></button>
       </nav>
@@ -29,14 +31,44 @@
   <section class="hero">
     <div class="wrap">
       <h1>Every freelance project,<br /><span class="grad">from ₹1K to ₹100 Crore.</span></h1>
-      <p class="lead">Browse gigs, retainers, enterprise contracts and government tenders in one place, then go straight to live listings on the platforms that post them.</p>
+      <p class="lead">Live freelance projects and government tenders in one place, each with its real project ID, the key details, past winners where they're published, and a direct link to apply.</p>
       <div class="tiers" id="tierChips"></div>
     </div>
   </section>
 
   <main class="wrap">
+    <!-- LIVE FREELANCE VIEW -->
+    <section id="view-live" class="view">
+      <div class="toolbar">
+        <input id="lq" type="search" placeholder="Search live projects: react, logo, data entry…" />
+        <select id="ltype"><option value="">Fixed &amp; hourly</option><option value="fixed">Fixed price</option><option value="hourly">Hourly</option></select>
+        <select id="ltier"><option value="">Any budget</option></select>
+        <select id="lsort"><option value="newest">Newest</option><option value="budget">Budget: high → low</option><option value="bids">Fewest bids</option></select>
+      </div>
+      <div class="status-line" id="lstatus"></div>
+      <div id="llist" class="grid"></div>
+      <div class="more"><button id="lmore" class="btn hidden">Load more</button></div>
+    </section>
+
+    <!-- GOVT TENDERS VIEW -->
+    <section id="view-tenders" class="view hidden">
+      <div class="toolbar">
+        <input id="tq" type="search" placeholder="Search tenders: software, road, consultancy…" />
+        <select id="tgroup"><option value="">All categories</option><option value="CS">Consulting Services</option><option value="NC">Non-consulting Services</option><option value="GO">Goods</option><option value="CW">Civil Works</option></select>
+        <label class="check"><input id="topen" type="checkbox" checked /> Open for bids only</label>
+      </div>
+      <div class="status-line" id="tstatus"></div>
+      <div id="tlist" class="grid"></div>
+      <div class="more"><button id="tmore" class="btn hidden">Load more</button></div>
+      <p class="note">These are World Bank-financed tenders issued by Indian central and state agencies. They come with an official notice ID and award results. CPPP and GeM don't offer a public data feed, so search them directly:
+        <a href="https://eprocure.gov.in/cppp/" target="_blank" rel="noopener">CPPP ↗</a> ·
+        <a href="https://bidplus.gem.gov.in/all-bids" target="_blank" rel="noopener">GeM Bids ↗</a> ·
+        <a href="https://eprocure.gov.in/cppp/resultoftenders" target="_blank" rel="noopener">CPPP award results ↗</a></p>
+    </section>
+
     <!-- PROJECTS VIEW -->
-    <section id="view-projects" class="view">
+    <section id="view-projects" class="view hidden">
+      <p class="banner">These are <b>example projects</b> showing typical budgets for each kind of work. For real openings with IDs and apply links, use <a href="#" data-view="live">Live Freelance</a> and <a href="#" data-view="tenders">Govt Tenders</a>.</p>
       <div class="layout">
         <aside class="filters">
           <div class="field">
@@ -98,8 +130,8 @@
 
   <footer class="footer">
     <div class="wrap muted">
-      Listings are representative of projects posted on public marketplaces and tender portals. Use <b>Find live listings</b> to see current openings on each platform.
-      Projects you post are stored in your browser.
+      Live data: Freelancer.com public API and World Bank procurement notices API, refreshed every few minutes. Budgets are converted to ₹ at Freelancer.com's published exchange rate.
+      Budget Guide entries are examples. Projects you post and save are stored in your browser.
     </div>
   </footer>
 
@@ -135,5 +167,6 @@
 
   <script src="data.js"></script>
   <script src="app.js"></script>
+  <script src="live.js"></script>
 </body>
 </html>

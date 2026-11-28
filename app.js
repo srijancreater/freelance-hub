@@ -30,7 +30,9 @@
   const state = {
     q: "", cat: "", type: "", sort: "budget-desc", min: MIN, max: MAX, tier: "",
     posted: store.get(LS_POSTED, []),
-    saved: new Set(store.get(LS_SAVED, []))
+    saved: new Set(store.get(LS_SAVED, [])),
+    savedItems: store.get(LS_SAVED + ".items", {}), // live listings saved by value
+    view: "live"
   };
   const allProjects = () => [...state.posted, ...SAMPLE_PROJECTS];
 
@@ -42,6 +44,7 @@
   });
 
   function renderTiers() {
+    if (state.view === "live" && window.FHLive) return window.FHLive.renderTiers();
     const projects = allProjects();
     $("#tierChips").innerHTML = TIERS.map(t => {
       const n = projects.filter(p => tierOf(p.max).id === t.id).length;
@@ -51,6 +54,7 @@
   }
   $("#tierChips").addEventListener("click", e => {
     const b = e.target.closest("[data-tier]"); if (!b) return;
+    if (state.view === "live" && window.FHLive) { window.FHLive.setTier(b.dataset.tier); return; }
     const t = TIERS.find(x => x.id === b.dataset.tier);
     if (state.tier === t.id) { state.tier = ""; state.min = MIN; state.max = MAX; }
     else { state.tier = t.id; state.min = t.min; state.max = t.max; }
@@ -138,16 +142,26 @@
 
   function renderSaved() {
     const saved = allProjects().filter(p => state.saved.has(p.id));
-    $("#savedCount").textContent = saved.length;
-    $("#savedList").innerHTML = saved.length ? saved.map(card).join("")
-      : `<div class="empty">Tap ☆ on any project to save it here.</div>`;
+    const live = Object.values(state.savedItems);
+    $("#savedCount").textContent = saved.length + live.length;
+    const html = live.map(it => window.FHLive ? window.FHLive.card(it) : "").join("") + saved.map(card).join("");
+    $("#savedList").innerHTML = html
+      || `<div class="empty">Tap ☆ on any project to save it here.</div>`;
   }
 
-  function toggleSave(id) {
-    state.saved.has(id) ? state.saved.delete(id) : state.saved.add(id);
-    store.set(LS_SAVED, [...state.saved]);
+  function toggleSave(id, item) {
+    if (item || state.savedItems[id]) {
+      if (state.savedItems[id]) state.savedItems = Object.fromEntries(Object.entries(state.savedItems).filter(([k]) => k !== id));
+      else state.savedItems[id] = item;
+      store.set(LS_SAVED + ".items", state.savedItems);
+    } else {
+      state.saved.has(id) ? state.saved.delete(id) : state.saved.add(id);
+      store.set(LS_SAVED, [...state.saved]);
+    }
     render();
+    if (window.FHLive) window.FHLive.refreshSaveIcons();
   }
+  const isSaved = id => state.saved.has(id) || !!state.savedItems[id];
 
   // ---------- Detail ----------
   const detail = $("#detail");
@@ -197,9 +211,12 @@
   for (const id of ["#list", "#savedList"]) {
     const el = $(id);
     el.addEventListener("click", e => {
+      if (e.target.closest("a")) return;
       const s = e.target.closest("[data-save]");
       if (s) { e.stopPropagation(); return toggleSave(s.dataset.save); }
-      const c = e.target.closest(".card"); if (c) openDetail(c.dataset.id);
+      const c = e.target.closest(".card"); if (!c) return;
+      if (state.savedItems[c.dataset.id] && window.FHLive) window.FHLive.open(state.savedItems[c.dataset.id]);
+      else openDetail(c.dataset.id);
     });
     el.addEventListener("keydown", e => {
       if (e.key === "Enter") { const c = e.target.closest(".card"); if (c) openDetail(c.dataset.id); }
@@ -223,8 +240,11 @@
 
   // ---------- Views ----------
   function showView(v) {
+    state.view = v;
     $$(".view").forEach(s => s.classList.toggle("hidden", s.id !== "view-" + v));
     $$("[data-view]").forEach(b => b.classList.toggle("active", b.dataset.view === v));
+    renderTiers();
+    if (window.FHLive) window.FHLive.onView(v);
   }
   document.addEventListener("click", e => {
     const b = e.target.closest("[data-view]"); if (!b) return;
@@ -274,5 +294,6 @@
   const origRenderSaved = renderSaved;
   renderSaved = function () { origRenderSaved(); const m = $("#savedCountM"); if (m) m.textContent = $("#savedCount").textContent; };
 
+  window.FH = { render, inr, esc, tierOf, store, showView, toggleSave, isSaved, ago, MIN, MAX };
   syncRange(); renderPlatforms(); render();
 })();
