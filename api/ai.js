@@ -43,7 +43,7 @@ module.exports = handler(async (req, res) => {
     if (r.status !== "fulfilled") continue;
     for (const n of r.value.procnotices || []) {
       const it = tn.normalize(n);
-      const m = isAI(it.title) ? it.title.match(/[\w-]*(ai|intelligen|learning|vision|chat|language|neural|predictive)[\w-]*/i) : htmlToText(n.notice_text).match(STRONG_AI);
+      const m = isAI(it.title) ? ["title"] : htmlToText(n.notice_text).match(STRONG_AI);
       if (m) { it.aiMatch = m[0]; tenders.set(it.id, it); }
     }
   }
