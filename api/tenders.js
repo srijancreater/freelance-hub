@@ -127,3 +127,6 @@ module.exports = handler(async (req, res) => {
   const items = (d.procnotices || []).map(normalize);
   send(res, 200, { items, total: parseInt(d.total, 10) || items.length, offset, source: "World Bank procurement notices API" }, 600);
 });
+module.exports.normalize = normalize;
+module.exports.API = API;
+module.exports.FIELDS = FIELDS;

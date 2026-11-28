@@ -56,3 +56,5 @@ module.exports = handler(async (req, res) => {
   const items = (d.result.projects || []).map(p => normalize(p, rate, false));
   send(res, 200, { items, total: d.result.total_count, offset, inrPerUsd: rate, source: "Freelancer.com public API" });
 });
+module.exports.normalize = normalize;
+module.exports.BASE = BASE;

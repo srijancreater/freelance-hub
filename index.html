@@ -16,6 +16,7 @@
       <a class="brand" href="#" data-view="live"><span class="brand-mark">₹</span> FreelanceHub</a>
       <nav class="nav">
         <button class="nav-btn active" data-view="live">Live Freelance</button>
+        <button class="nav-btn" data-view="ai">✨ AI Projects</button>
         <button class="nav-btn" data-view="tenders">Govt Tenders</button>
         <button class="nav-btn" data-view="projects">Budget Guide</button>
         <button class="nav-btn" data-view="platforms">Platforms</button>
@@ -43,7 +44,7 @@
         <input id="lq" type="search" placeholder="Search live projects: react, logo, data entry…" />
         <select id="ltype"><option value="">Fixed &amp; hourly</option><option value="fixed">Fixed price</option><option value="hourly">Hourly</option></select>
         <select id="ltier"><option value="">Any budget</option></select>
-        <select id="lsort"><option value="newest">Newest</option><option value="budget">Budget: high → low</option><option value="bids">Fewest bids</option></select>
+        <select id="lsort" aria-label="Sort"><option value="closing">Closing: soonest first</option><option value="closingLate">Closing: latest first</option><option value="newest" selected>Released: newest first</option><option value="oldest">Released: oldest first</option><option value="costHigh">Cost: high → low</option><option value="costLow">Cost: low → high</option><option value="bids">Fewest bids first</option></select>
       </div>
       <div class="status-line" id="lstatus"></div>
       <div id="llist" class="grid"></div>
@@ -55,6 +56,7 @@
       <div class="toolbar">
         <input id="tq" type="search" placeholder="Search tenders: software, road, consultancy…" />
         <select id="tgroup"><option value="">All categories</option><option value="CS">Consulting Services</option><option value="NC">Non-consulting Services</option><option value="GO">Goods</option><option value="CW">Civil Works</option></select>
+        <select id="tsort" aria-label="Sort"><option value="closing">Closing: soonest first</option><option value="closingLate">Closing: latest first</option><option value="newest" selected>Released: newest first</option><option value="oldest">Released: oldest first</option><option value="costHigh">Cost: high → low</option><option value="costLow">Cost: low → high</option></select>
         <label class="check"><input id="topen" type="checkbox" checked /> Open for bids only</label>
       </div>
       <div class="status-line" id="tstatus"></div>
@@ -64,6 +66,28 @@
         <a href="https://eprocure.gov.in/cppp/" target="_blank" rel="noopener">CPPP ↗</a> ·
         <a href="https://bidplus.gem.gov.in/all-bids" target="_blank" rel="noopener">GeM Bids ↗</a> ·
         <a href="https://eprocure.gov.in/cppp/resultoftenders" target="_blank" rel="noopener">CPPP award results ↗</a></p>
+    </section>
+
+    <!-- AI VIEW -->
+    <section id="view-ai" class="view hidden">
+      <div class="ai-head">
+        <h2 class="section-title">✨ Artificial Intelligence projects</h2>
+        <p class="muted">Every live AI project in one list: machine learning, LLMs and chatbots, computer vision, NLP, data science, AI agents and automation. It combines Freelancer.com projects with government tenders.</p>
+      </div>
+      <div class="toolbar ai-toolbar">
+        <input id="aq" type="search" placeholder="Filter AI projects: chatbot, vision, LLM, analytics…" />
+        <div class="seg" id="asrc">
+          <button data-src="" class="on">All</button>
+          <button data-src="freelance">Freelance</button>
+          <button data-src="tender">Govt tenders</button>
+        </div>
+        <select id="asort" aria-label="Sort"><option value="closing" selected>Closing: soonest first</option><option value="closingLate">Closing: latest first</option><option value="newest">Released: newest first</option><option value="oldest">Released: oldest first</option><option value="costHigh">Cost: high → low</option><option value="costLow">Cost: low → high</option></select>
+        <label class="check"><input id="aopen" type="checkbox" checked /> Open only</label>
+      </div>
+      <div class="ai-topics" id="atopics"></div>
+      <div class="status-line" id="astatus"></div>
+      <div id="alist" class="grid"></div>
+      <p class="note">“Cost” is the client's budget, converted to ₹. Government tender notices don't publish a value in the data feed, so tenders sort after priced projects when sorting by cost. Open a tender to see its notice text and past award values.</p>
     </section>
 
     <!-- PROJECTS VIEW -->
@@ -97,9 +121,10 @@
           <div class="field">
             <label for="sort">Sort by</label>
             <select id="sort">
-              <option value="budget-desc">Budget: high → low</option>
-              <option value="budget-asc">Budget: low → high</option>
-              <option value="newest">Newest</option>
+              <option value="budget-desc">Cost: high → low</option>
+              <option value="budget-asc">Cost: low → high</option>
+              <option value="newest">Released: newest first</option>
+              <option value="oldest">Released: oldest first</option>
             </select>
           </div>
           <button id="reset" class="btn ghost full">Reset filters</button>

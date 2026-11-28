@@ -47,4 +47,8 @@ async function inrPerUsd() {
 
 const int = (v, d, lo, hi) => { const n = parseInt(v, 10); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
 
-module.exports = { getJSON, send, handler, htmlToText, inrPerUsd, int };
+// Matches artificial-intelligence work: AI, ML, LLMs, chatbots, computer vision, NLP, data science…
+const AI_RE = /\b(a\.?i\.?|artificial[- ]intelligence|machine[- ]learning|deep[- ]learning|llms?|gpt[-\w]*|chat ?bots?|computer[- ]vision|nlp|natural[- ]language|neural[- ]networks?|generative|gen ?ai|data[- ]science|predictive[- ]analytics|openai|claude|gemini|langchain|ai[- ]?(powered|agents?|automation|integration|development|model)|prompt[- ]engineering|image[- ]recognition|speech[- ]recognition|ocr|recommendation[- ]engine)\b/i;
+const isAI = text => AI_RE.test(text || "");
+
+module.exports = { isAI, getJSON, send, handler, htmlToText, inrPerUsd, int };

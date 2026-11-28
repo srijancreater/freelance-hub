@@ -29,7 +29,25 @@
   // ---------- State ----------
   const cache = new Map(); // id -> item, for saving & opening
   const fl = { items: [], offset: 0, total: 0, loading: false, loaded: false, q: "", type: "", tier: "", sort: "newest", pages: 0, error: "" };
-  const tn = { items: [], offset: 0, total: 0, loading: false, loaded: false, q: "", group: "", open: true, error: "" };
+  const tn = { items: [], offset: 0, total: 0, loading: false, loaded: false, q: "", group: "", open: true, sort: "newest", error: "" };
+  const ai = { freelance: [], tenders: [], loading: false, loaded: false, error: "", q: "", src: "", topic: "", sort: "closing", open: true };
+
+  // ---------- Sorting (shared by every live tab) ----------
+  // closing: upcoming deadlines first (soonest first), then already-closed ones.
+  // cost: by the client's budget in ₹; items without a published value always go last.
+  const BIG = Number.MAX_SAFE_INTEGER;
+  const closeKey = it => !it.closes ? BIG : it.closes >= Date.now() ? it.closes : BIG - 1 - (Date.now() - it.closes) / 1000;
+  const SORTS = {
+    closing: (a, b) => closeKey(a) - closeKey(b),
+    closingLate: (a, b) => (b.closes || 0) - (a.closes || 0),
+    newest: (a, b) => (b.posted || 0) - (a.posted || 0),
+    oldest: (a, b) => (a.posted || BIG) - (b.posted || BIG),
+    costHigh: (a, b) => (b.max ?? -1) - (a.max ?? -1),
+    costLow: (a, b) => (a.min ?? a.max ?? BIG) - (b.min ?? b.max ?? BIG),
+    bids: (a, b) => (a.bids ?? BIG) - (b.bids ?? BIG)
+  };
+  const sortItems = (list, key) => [...list].sort((a, b) => (SORTS[key] || SORTS.newest)(a, b) || (b.posted || 0) - (a.posted || 0));
+  const SORT_LABEL = { closing: "closing soonest", closingLate: "closing latest", newest: "newest released", oldest: "oldest released", costHigh: "cost high → low", costLow: "cost low → high", bids: "fewest bids" };
 
   // ---------- Cards ----------
   function card(it) {
@@ -75,12 +93,7 @@
       const t = TIERS.find(x => x.id === fl.tier);
       list = list.filter(it => it.max != null && it.max >= t.min && (it.min ?? 0) < t.max);
     }
-    const sorts = {
-      newest: (a, b) => b.posted - a.posted,
-      budget: (a, b) => (b.max ?? -1) - (a.max ?? -1),
-      bids: (a, b) => a.bids - b.bids
-    };
-    return [...list].sort(sorts[fl.sort]);
+    return sortItems(list, fl.sort);
   }
   function renderFl() {
     const list = flVisible();
@@ -90,7 +103,7 @@
     else $("#llist").innerHTML = list.length ? list.map(card).join("")
       : `<div class="empty">No live projects match${fl.tier ? " this budget tier in the loaded results" : ""}. ${fl.offset < fl.total ? "Try “Load more”, or" : "Try"} a different search.</div>`;
     if (fl.items.length) {
-      st.innerHTML = `<span class="live-dot"></span> Live from Freelancer.com · ${fl.total.toLocaleString("en-IN")} open projects${fl.q ? ` for “${esc(fl.q)}”` : ""} · showing ${list.length}${fl.tier ? " in tier" : ""} of ${fl.items.length} loaded`;
+      st.innerHTML = `<span class="live-dot"></span> Live from Freelancer.com · ${fl.total.toLocaleString("en-IN")} open projects${fl.q ? ` for “${esc(fl.q)}”` : ""} · showing ${list.length}${fl.tier ? " in tier" : ""} of ${fl.items.length} loaded · sorted by ${SORT_LABEL[fl.sort]}`;
     }
     $("#lmore").classList.toggle("hidden", !(fl.items.length && fl.offset < fl.total));
     $("#lmore").textContent = fl.loading ? "Loading…" : "Load more";
@@ -116,12 +129,12 @@
 
   // ---------- Govt tenders ----------
   function renderTn() {
-    const list = tn.open ? tn.items.filter(it => it.open !== false) : tn.items;
+    const list = sortItems(tn.open ? tn.items.filter(it => it.open !== false) : tn.items, tn.sort);
     const st = $("#tstatus");
     if (tn.error && !tn.items.length) { $("#tlist").innerHTML = errorBox(tn.error, "tn"); st.textContent = ""; }
     else if (!tn.items.length && tn.loading) $("#tlist").innerHTML = skeletons(6);
     else $("#tlist").innerHTML = list.length ? list.map(card).join("") : `<div class="empty">No ${tn.open ? "open " : ""}tenders in the loaded results. ${tn.offset < tn.total ? "Try “Load more” or " : ""}${tn.open ? "untick “Open for bids only”." : "Try another search."}</div>`;
-    if (tn.items.length) st.innerHTML = `<span class="live-dot"></span> Live World Bank-financed tenders in India · ${tn.total.toLocaleString("en-IN")} notices${tn.q ? ` for “${esc(tn.q)}”` : ""} · showing ${list.length} of ${tn.items.length} loaded`;
+    if (tn.items.length) st.innerHTML = `<span class="live-dot"></span> Live World Bank-financed tenders in India · ${tn.total.toLocaleString("en-IN")} notices${tn.q ? ` for “${esc(tn.q)}”` : ""} · showing ${list.length} of ${tn.items.length} loaded · sorted by ${SORT_LABEL[tn.sort]}${tn.sort.startsWith("cost") ? " (tender values aren't published in the feed)" : ""}`;
     $("#tmore").classList.toggle("hidden", !(tn.items.length && tn.offset < tn.total));
     $("#tmore").textContent = tn.loading ? "Loading…" : "Load more";
   }
@@ -137,6 +150,46 @@
       tn.items.push(...d.items); tn.offset += 30; tn.total = d.total; tn.loaded = true;
     } catch (e) { tn.error = e.message; }
     tn.loading = false; renderTn();
+  }
+
+  // ---------- AI projects ----------
+  const TOPICS = [
+    ["llm", "LLMs & chatbots", /\b(llms?|gpt|chat ?bots?|openai|claude|gemini|langchain|rag|prompt|conversational|assistant)\b/i],
+    ["agents", "AI agents & automation", /\b(agents?|agentic|automation|n8n|zapier|make\.com|workflow|rpa)\b/i],
+    ["vision", "Computer vision", /\b(computer[- ]vision|image|video|ocr|detection|recognition|yolo|opencv|camera|cctv)\b/i],
+    ["ml", "ML & data science", /\b(machine[- ]learning|deep[- ]learning|data[- ]science|predictive|analytics|model|pytorch|tensorflow|forecast|neural)\b/i],
+    ["nlp", "NLP, speech & language", /\b(nlp|natural[- ]language|speech|voice|transcri|translation|text)\b/i],
+    ["gen", "Generative AI content", /\b(generative|gen ?ai|midjourney|stable diffusion|ai (art|image|video|content)|text[- ]to)\b/i]
+  ];
+  const aiText = it => [it.title, it.description, it.category, it.projectName, ...(it.skills || [])].join(" ");
+  function aiVisible() {
+    let list = ai.src === "tender" ? ai.tenders : ai.src === "freelance" ? ai.freelance : [...ai.freelance, ...ai.tenders];
+    if (ai.open) list = list.filter(it => it.kind === "freelance" || it.open !== false);
+    if (ai.topic) { const re = TOPICS.find(t => t[0] === ai.topic)[2]; list = list.filter(it => re.test(aiText(it))); }
+    if (ai.q) { const words = ai.q.toLowerCase().split(/\s+/); list = list.filter(it => { const t = aiText(it).toLowerCase(); return words.every(w => t.includes(w)); }); }
+    return sortItems(list, ai.sort);
+  }
+  function renderAi() {
+    const st = $("#astatus");
+    if (ai.error && !ai.loaded) { $("#alist").innerHTML = errorBox(ai.error, "ai"); st.textContent = ""; $("#atopics").innerHTML = ""; return; }
+    if (!ai.loaded) { $("#alist").innerHTML = skeletons(6); st.textContent = "Gathering AI projects from every source…"; return; }
+    const base = (ai.src === "tender" ? ai.tenders : ai.src === "freelance" ? ai.freelance : [...ai.freelance, ...ai.tenders])
+      .filter(it => !ai.open || it.kind === "freelance" || it.open !== false);
+    $("#atopics").innerHTML = `<button class="topic ${ai.topic ? "" : "on"}" data-topic="">All AI<b>${base.length}</b></button>` +
+      TOPICS.map(([id, label, re]) => `<button class="topic ${ai.topic === id ? "on" : ""}" data-topic="${id}">${label}<b>${base.filter(it => re.test(aiText(it))).length}</b></button>`).join("");
+    const list = aiVisible();
+    const nf = list.filter(i => i.kind === "freelance").length, nt = list.length - nf;
+    st.innerHTML = `<span class="live-dot"></span> ${list.length} AI projects · ${nf} freelance · ${nt} government tender${nt === 1 ? "" : "s"} · sorted by ${SORT_LABEL[ai.sort]}`;
+    $("#alist").innerHTML = list.length ? list.map(card).join("") : `<div class="empty">No AI projects match. Try another topic${ai.open ? " or untick “Open only”" : ""}.</div>`;
+  }
+  async function loadAi() {
+    if (ai.loading) return;
+    ai.loading = true; ai.error = ""; renderAi();
+    try {
+      const d = await getJSON("/api/ai");
+      ai.freelance = d.freelance || []; ai.tenders = d.tenders || []; ai.loaded = true;
+    } catch (e) { ai.error = e.message; }
+    ai.loading = false; renderAi();
   }
 
   // ---------- Detail ----------
@@ -273,6 +326,19 @@
   $("#ltype").addEventListener("change", e => { fl.type = e.target.value; loadFl(true); });
   $("#ltier").addEventListener("change", e => { fl.tier = ""; setTier(e.target.value); });
   $("#lsort").addEventListener("change", e => { fl.sort = e.target.value; renderFl(); });
+  $("#tsort").addEventListener("change", e => { tn.sort = e.target.value; renderTn(); });
+  $("#asort").addEventListener("change", e => { ai.sort = e.target.value; renderAi(); });
+  $("#aopen").addEventListener("change", e => { ai.open = e.target.checked; renderAi(); });
+  $("#aq").addEventListener("input", debounce(e => { ai.q = e.target.value.trim(); renderAi(); }, 200));
+  $("#asrc").addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    document.querySelectorAll("#asrc button").forEach(x => x.classList.toggle("on", x === b));
+    ai.src = b.dataset.src; renderAi();
+  });
+  $("#atopics").addEventListener("click", e => {
+    const b = e.target.closest("[data-topic]"); if (!b) return;
+    ai.topic = b.dataset.topic; renderAi();
+  });
   $("#lmore").addEventListener("click", () => loadFl(false));
   $("#tq").addEventListener("input", debounce(e => { tn.q = e.target.value.trim(); loadTn(true); }));
   $("#tgroup").addEventListener("change", e => { tn.group = e.target.value; loadTn(true); });
@@ -290,9 +356,9 @@
   }, true);
   document.addEventListener("click", e => {
     const r = e.target.closest("[data-retry]");
-    if (r) r.dataset.retry === "fl" ? loadFl(true) : loadTn(true);
+    if (r) r.dataset.retry === "fl" ? loadFl(true) : r.dataset.retry === "ai" ? loadAi() : loadTn(true);
   });
-  for (const id of ["#llist", "#tlist"]) {
+  for (const id of ["#llist", "#tlist", "#alist"]) {
     const el = $(id);
     el.addEventListener("click", e => {
       if (e.target.closest("a, button")) return;
@@ -305,11 +371,12 @@
   }
 
   function onView(v) {
-    $("#tierChips").classList.toggle("hidden", v === "tenders");
+    $("#tierChips").classList.toggle("hidden", v === "tenders" || v === "ai");
     if (v === "live" && !fl.loaded && !fl.loading) loadFl(true);
     if (v === "tenders" && !tn.loaded && !tn.loading) loadTn(true);
+    if (v === "ai" && !ai.loaded && !ai.loading) loadAi();
   }
-  function refreshSaveIcons() { if (fl.loaded) renderFl(); if (tn.loaded) renderTn(); }
+  function refreshSaveIcons() { if (fl.loaded) renderFl(); if (tn.loaded) renderTn(); if (ai.loaded) renderAi(); }
 
   window.FHLive = { card, open, renderTiers, setTier, onView, refreshSaveIcons };
   window.FH.render();

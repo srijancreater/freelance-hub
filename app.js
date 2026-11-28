@@ -107,7 +107,8 @@
     const s = {
       "budget-desc": (a, b) => b.max - a.max,
       "budget-asc": (a, b) => a.min - b.min,
-      "newest": (a, b) => b.posted - a.posted
+      "newest": (a, b) => b.posted - a.posted,
+      "oldest": (a, b) => a.posted - b.posted
     }[state.sort];
     return list.sort(s);
   }
