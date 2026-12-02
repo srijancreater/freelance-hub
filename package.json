@@ -1,0 +1,8 @@
+{
+  "name": "freelance-hub",
+  "private": true,
+  "description": "Freelance projects and tenders from ₹1K to ₹100 Cr, with on-portal applications",
+  "dependencies": {
+    "@vercel/blob": "^2.9.0"
+  }
+}

@@ -144,8 +144,8 @@
   function renderSaved() {
     const saved = allProjects().filter(p => state.saved.has(p.id));
     const live = Object.values(state.savedItems);
-    $("#savedCount").textContent = saved.length + live.length;
-    const html = live.map(it => window.FHLive ? window.FHLive.card(it) : "").join("") + saved.map(card).join("");
+    $("#savedCount").textContent = saved.length + live.length + (window.FHApply ? window.FHApply.count() : 0);
+    const html = live.map(it => it.kind === "hub" ? (window.FHApply ? window.FHApply.card(it) : "") : window.FHLive ? window.FHLive.card(it) : "").join("") + saved.map(card).join("");
     $("#savedList").innerHTML = html
       || `<div class="empty">Tap ☆ on any project to save it here.</div>`;
   }
@@ -216,7 +216,9 @@
       const s = e.target.closest("[data-save]");
       if (s) { e.stopPropagation(); return toggleSave(s.dataset.save); }
       const c = e.target.closest(".card"); if (!c) return;
-      if (state.savedItems[c.dataset.id] && window.FHLive) window.FHLive.open(state.savedItems[c.dataset.id]);
+      const si = state.savedItems[c.dataset.id];
+      if (si && si.kind === "hub" && window.FHApply) window.FHApply.detail(si);
+      else if (si && window.FHLive) window.FHLive.open(si);
       else openDetail(c.dataset.id);
     });
     el.addEventListener("keydown", e => {
@@ -246,6 +248,7 @@
     $$("[data-view]").forEach(b => b.classList.toggle("active", b.dataset.view === v));
     renderTiers();
     if (window.FHLive) window.FHLive.onView(v);
+    if (window.FHApply) window.FHApply.onView(v);
   }
   document.addEventListener("click", e => {
     const b = e.target.closest("[data-view]"); if (!b) return;
@@ -257,6 +260,7 @@
   $("#postBtn").addEventListener("click", () => { form.reset(); $("#postError").textContent = ""; postModal.showModal(); });
   $("#postCancel").addEventListener("click", () => postModal.close());
   form.addEventListener("submit", e => {
+    if (window.FHApply) { e.preventDefault(); window.FHApply.submitPost(form); return; }
     const f = new FormData(form);
     const min = +f.get("min"), max = +f.get("max");
     if (min < MIN || max > MAX || min > max) {

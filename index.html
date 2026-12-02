@@ -15,12 +15,13 @@
     <div class="wrap topbar-inner">
       <a class="brand" href="#" data-view="live"><span class="brand-mark">₹</span> FreelanceHub</a>
       <nav class="nav">
-        <button class="nav-btn active" data-view="live">Live Freelance</button>
-        <button class="nav-btn" data-view="ai">✨ AI Projects</button>
-        <button class="nav-btn" data-view="tenders">Govt Tenders</button>
-        <button class="nav-btn" data-view="projects">Budget Guide</button>
+        <button class="nav-btn active" data-view="live">Freelance</button>
+        <button class="nav-btn" data-view="ai">✨ AI</button>
+        <button class="nav-btn" data-view="hub">Hub Jobs</button>
+        <button class="nav-btn" data-view="tenders">Tenders</button>
+        <button class="nav-btn" data-view="projects">Guide</button>
         <button class="nav-btn" data-view="platforms">Platforms</button>
-        <button class="nav-btn" data-view="saved">Saved <span id="savedCount" class="pill">0</span></button>
+        <button class="nav-btn" data-view="saved">My Apps <span id="savedCount" class="pill">0</span></button>
       </nav>
       <div class="top-actions">
         <button id="themeToggle" class="icon-btn" title="Toggle theme" aria-label="Toggle theme">◐</button>
@@ -147,8 +148,27 @@
     </section>
 
     <!-- SAVED VIEW -->
+    <section id="view-hub" class="view hidden">
+      <div class="ai-head">
+        <h2 class="section-title">Jobs posted on FreelanceHub</h2>
+        <p class="muted">Clients post these projects directly on FreelanceHub. Apply right here: your proposal goes straight to the client, with no other site and no sign-up.</p>
+      </div>
+      <div class="toolbar hub-toolbar">
+        <input id="hq" type="search" placeholder="Search FreelanceHub jobs…" />
+        <select id="hsort" aria-label="Sort"><option value="closing">Closing: soonest first</option><option value="closingLate">Closing: latest first</option><option value="newest" selected>Released: newest first</option><option value="oldest">Released: oldest first</option><option value="costHigh">Cost: high → low</option><option value="costLow">Cost: low → high</option></select>
+        <button class="btn primary" data-post>+ Post a project</button>
+      </div>
+      <div class="status-line" id="hstatus"></div>
+      <div id="hlist" class="grid"></div>
+    </section>
+
     <section id="view-saved" class="view hidden">
-      <h2 class="section-title">Saved projects</h2>
+      <h2 class="section-title">My applications</h2>
+      <p class="muted" style="margin:2px 0 12px">Every project you've applied to, or prepared a proposal for, from any tab. Update the status as you hear back. This list is kept in this browser.</p>
+      <div id="myApps" class="apps-list"></div>
+      <h2 class="section-title" style="margin-top:28px">Projects I posted</h2>
+      <div id="myProjects" class="apps-list"></div>
+      <h2 class="section-title" style="margin-top:28px">Saved projects</h2>
       <div id="savedList" class="grid"></div>
     </section>
   </main>
@@ -156,9 +176,12 @@
   <footer class="footer">
     <div class="wrap muted">
       Live data: Freelancer.com public API and World Bank procurement notices API, refreshed every few minutes. Budgets are converted to ₹ at Freelancer.com's published exchange rate.
-      Budget Guide entries are examples. Projects you post and save are stored in your browser.
+      Budget Guide entries are examples. Projects posted on FreelanceHub and the applications sent to them are stored privately on FreelanceHub's server. Applicants' contact details are shown only to the client who posted the project. Your saved list and application tracker stay in this browser.
     </div>
   </footer>
+
+  <!-- Apply modal -->
+  <dialog id="applyModal" class="modal"></dialog>
 
   <!-- Detail modal -->
   <dialog id="detail" class="modal"></dialog>
@@ -181,11 +204,17 @@
         <label>Location<input name="location" placeholder="Remote" /></label>
       </div>
       <label>Skills (comma separated)<input name="skills" placeholder="React, Node.js" /></label>
-      <label>Description<textarea name="description" rows="4" required></textarea></label>
+      <label>Description<textarea name="description" rows="4" required minlength="20" maxlength="5000"></textarea></label>
+      <div class="row">
+        <label>Your name / company<input name="postedBy" required minlength="2" maxlength="80" /></label>
+        <label>Applications close on (optional)<input name="closes" type="date" /></label>
+      </div>
+      <input name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true" />
+      <p class="muted" style="font-size:12px;margin:0">Your project is published on FreelanceHub for everyone to see, and freelancers can apply to it right here. You'll get a private key to read the applications.</p>
       <p id="postError" class="error"></p>
       <div class="actions">
         <button type="button" class="btn ghost" id="postCancel">Cancel</button>
-        <button type="submit" class="btn primary">Publish</button>
+        <button type="submit" class="btn primary" id="postSubmit">Publish</button>
       </div>
     </form>
   </dialog>
@@ -193,5 +222,6 @@
   <script src="data.js"></script>
   <script src="app.js"></script>
   <script src="live.js"></script>
+  <script src="apply.js"></script>
 </body>
 </html>

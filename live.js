@@ -63,7 +63,7 @@
         <div class="meta"><span>📅 Deadline ${fmtDate(it.closes)}${it.closes ? " · " + daysLeft(it.closes) : ""}</span><span>📋 ${esc(it.method || it.noticeType)}</span></div>
         <div class="card-foot">
           <span class="muted">Published ${fmtDate(it.posted)}</span>
-          <span class="card-actions">${saveBtn(it)}<a class="btn sm" href="${esc(it.url)}" target="_blank" rel="noopener">Notice ↗</a></span>
+          <span class="card-actions">${saveBtn(it)}<button class="btn sm primary" data-apply="${esc(it.id)}">Apply</button></span>
         </div>
       </article>`;
     }
@@ -80,7 +80,7 @@
       <div class="skills">${it.skills.slice(0, 4).map(s => `<span class="skill">${esc(s)}</span>`).join("")}</div>
       <div class="card-foot">
         <span class="muted">${it.posted ? ago(it.posted) : ""}</span>
-        <span class="card-actions">${saveBtn(it)}<a class="btn sm" href="${esc(it.url)}" target="_blank" rel="noopener">Apply ↗</a></span>
+        <span class="card-actions">${saveBtn(it)}<button class="btn sm primary" data-apply="${esc(it.id)}">Apply</button></span>
       </div>
     </article>`;
   }
@@ -226,7 +226,8 @@
       <h4 class="sec">Past winners</h4>
       <p class="muted" style="margin:4px 0 0;font-size:13px">Freelancer.com doesn't publish who wins individual projects. To size up the competition, use the bid count (${it.bids}) and the average bid (${money(it.avgBid)}).</p>
       <div class="apply-row">
-        <a class="btn primary" href="${esc(it.url)}" target="_blank" rel="noopener">Apply on Freelancer.com ↗</a>
+        <button class="btn primary" data-apply="${esc(it.id)}">Apply via FreelanceHub</button>
+        <a class="btn" href="${esc(it.url)}" target="_blank" rel="noopener">View on Freelancer.com ↗</a>
         <button class="btn" data-lsave="${esc(it.id)}">${window.FH.isSaved(it.id) ? "★ Saved" : "☆ Save"}</button>
       </div>`);
   }
@@ -272,7 +273,8 @@
       <p class="muted" style="margin:2px 0 8px;font-size:13px">Contracts already awarded under the same funding project (${esc(it.projectId || "")}), with the winning bidder, contract value and number of competing bidders.</p>
       ${awardsTable(pastAwards)}
       <div class="apply-row">
-        <a class="btn primary" href="${esc(it.url)}" target="_blank" rel="noopener">View official notice & bid ↗</a>
+        <button class="btn primary" data-apply="${esc(it.id)}">Apply / track this tender</button>
+        <a class="btn" href="${esc(it.url)}" target="_blank" rel="noopener">Official notice ↗</a>
         ${it.projectUrl ? `<a class="btn" href="${esc(it.projectUrl)}" target="_blank" rel="noopener">Funding project ↗</a>` : ""}
         <button class="btn" data-lsave="${esc(it.id)}">${window.FH.isSaved(it.id) ? "★ Saved" : "☆ Save"}</button>
       </div>
@@ -351,7 +353,7 @@
     const b = e.target.closest("[data-lsave]");
     if (!b) return;
     e.stopPropagation(); e.preventDefault();
-    const it = cache.get(b.dataset.lsave);
+    const it = cache.get(b.dataset.lsave) || (window.FHApply && window.FHApply.get(b.dataset.lsave));
     window.FH.toggleSave(b.dataset.lsave, it);
     if (b.closest("#detail") && it) b.textContent = window.FH.isSaved(it.id) ? "★ Saved" : "☆ Save";
   }, true);
@@ -372,14 +374,14 @@
   }
 
   function onView(v) {
-    $("#tierChips").classList.toggle("hidden", v === "tenders" || v === "ai");
+    $("#tierChips").classList.toggle("hidden", ["tenders", "ai", "hub", "saved"].includes(v));
     if (v === "live" && !fl.loaded && !fl.loading) loadFl(true);
     if (v === "tenders" && !tn.loaded && !tn.loading) loadTn(true);
     if (v === "ai" && !ai.loaded && !ai.loading) loadAi();
   }
   function refreshSaveIcons() { if (fl.loaded) renderFl(); if (tn.loaded) renderTn(); if (ai.loaded) renderAi(); }
 
-  window.FHLive = { card, open, renderTiers, setTier, onView, refreshSaveIcons };
+  window.FHLive = { card, open, renderTiers, setTier, onView, refreshSaveIcons, sortItems, get: id => cache.get(id) };
   window.FH.render();
   window.FH.showView("live");
 })();
