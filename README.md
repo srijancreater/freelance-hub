@@ -16,6 +16,13 @@ A fast, zero-dependency web app for discovering freelance projects and tenders a
 - **Govt Tenders**: World Bank-financed tenders from Indian central & state agencies (`/api/tenders`), with notice ID, bid reference number, buyer, contact, deadline, notice text, and **past winners**: every contract already awarded under the same funding project, with the winning bidder, contract value and competing bidders.
 - CPPP and GeM don't publish a public data feed, so the app links to them directly.
 
+## Apply on FreelanceHub
+- **Hub Jobs**: clients post projects on FreelanceHub (`/api/projects`) and freelancers apply right on the page (`/api/applications`). Applications go straight to the client.
+- Posted projects and applications are stored in a **private** Vercel Blob store (`BLOB_READ_WRITE_TOKEN`). Applicant contact details are visible only to the poster, who holds a private manage key (or the manage link `/#manage=<id>.<key>`).
+- **Freelancer.com projects**: the Apply button opens a proposal composer on FreelanceHub. It copies the proposal and opens the project for the final "Place bid", because Freelancer.com only accepts bids from signed-in accounts.
+- **Govt tenders**: the Apply button opens a bid checklist and tracker. Bids are submitted on the official e-procurement portal with a DSC.
+- **My Apps**: one tracker for every application, with status (Applied → Shortlisted → Won…) and deadlines.
+
 ## Features
 - 67 representative projects across 13 categories (web, mobile, design, AI, marketing, CAD, govt. tenders…)
 - Log-scale budget slider, tier chips, search, category, engagement type and sort
