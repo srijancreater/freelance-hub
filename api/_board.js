@@ -50,7 +50,7 @@ const safeEqual = (a, b) => a.length === b.length && crypto.timingSafeEqual(Buff
 const validProjectId = id => /^hub-[a-z0-9]{8,30}$/.test(String(id || ""));
 
 function publicProject(p, applications) {
-  const { manageHash, ...pub } = p;
+  const { manageHash, featurePayments, ...pub } = p;
   return applications == null ? pub : { ...pub, applications };
 }
 
@@ -153,6 +153,50 @@ async function listApplications(projectId, key) {
   return { project: publicProject(project), applications: apps };
 }
 
+// ---------- paid "Featured" listings (Razorpay) ----------
+const rz = require("./_razorpay");
+const FEATURE_DAYS = 30;
+
+function featureInfo() {
+  return { enabled: !!rz.keys(), priceInr: rz.featurePriceInr(), days: FEATURE_DAYS };
+}
+
+// Poster asks to feature their project: check the manage key, then create a
+// Razorpay order whose notes carry the project id. Price is set here, never by the browser.
+async function featureOrder(id, key) {
+  const k = rz.keys();
+  if (!k) throw new InputError("Payments are not set up yet.");
+  const p = await getProject(id);
+  if (!p) throw new InputError("Project not found.");
+  await checkKey(p, key);
+  const amount = rz.featurePriceInr() * 100;
+  const order = await rz.createOrder(k, { amount, receipt: ("feat_" + p.id).slice(0, 40), notes: { projectId: p.id, purpose: "feature" } });
+  return { orderId: order.id, amount: order.amount, keyId: k.keyId, priceInr: amount / 100, days: FEATURE_DAYS, title: p.title };
+}
+
+// After checkout: verify Razorpay's signature, then ask Razorpay for the order
+// itself so the project id and the amount come from Razorpay, not the browser.
+async function confirmFeature(body) {
+  const k = rz.keys();
+  if (!k) throw new InputError("Payments are not set up yet.");
+  const orderId = String(body.razorpay_order_id || ""), paymentId = String(body.razorpay_payment_id || "");
+  if (!rz.validSignature(k.keySecret, orderId, paymentId, body.razorpay_signature)) throw new InputError("Payment could not be verified.");
+  const order = await rz.fetchOrder(k, orderId);
+  const projectId = order.notes && order.notes.projectId;
+  if (!order.notes || order.notes.purpose !== "feature" || !projectId) throw new InputError("This payment is not for a featured listing.");
+  if (!(order.amount_paid >= order.amount)) throw new InputError("Payment is not complete yet.");
+  const p = await getProject(projectId);
+  if (!p) throw new InputError("Project not found.");
+  const paid = Array.isArray(p.featurePayments) ? p.featurePayments : [];
+  if (!paid.includes(paymentId)) {            // same payment confirmed twice extends only once
+    const from = Math.max(Date.now(), p.featuredUntil || 0);
+    p.featuredUntil = from + FEATURE_DAYS * 864e5;
+    p.featurePayments = [...paid, paymentId].slice(-50);
+    await writeJSON(`projects/${p.id}.json`, p, true);
+  }
+  return { ok: true, featuredUntil: p.featuredUntil, item: publicProject(p) };
+}
+
 // ---------- HTTP helpers ----------
 function readBody(req) {
   if (req.body && typeof req.body === "object") return req.body;
@@ -179,5 +223,6 @@ function route(handlers) {
 
 module.exports = {
   InputError, createProject, getProject, listProjects, deleteProject,
-  submitApplication, listApplications, publicProject, readBody, reply, route
+  submitApplication, listApplications, publicProject, readBody, reply, route,
+  featureInfo, featureOrder, confirmFeature
 };

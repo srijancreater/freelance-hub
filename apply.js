@@ -204,13 +204,56 @@
     }
   });
 
+  // ---------- Featured listings, paid with Razorpay ----------
+  const isFeatured = it => !!(it.featuredUntil && it.featuredUntil > Date.now());
+  let featureCfg = { enabled: false, priceInr: 499, days: 30 };
+  api("/api/feature").then(c => { featureCfg = c; if (Object.keys(keys).length) renderMyProjects(); }).catch(() => {});
+  function featureButton(p) {
+    if (isFeatured(p)) return `<span class="badge feat" title="Shown at the top of Hub Jobs">⭐ Featured until ${fmtDate(p.featuredUntil)}</span>`;
+    return featureCfg.enabled ? `<button class="btn sm" data-feature>⭐ Feature for ₹${featureCfg.priceInr} · ${featureCfg.days} days</button>` : "";
+  }
+  const loadRazorpay = () => new Promise(resolve => {
+    if (window.Razorpay) return resolve(true);
+    const sc = document.createElement("script");
+    sc.src = "https://checkout.razorpay.com/v1/checkout.js";
+    sc.onload = () => resolve(true); sc.onerror = () => resolve(false);
+    document.body.appendChild(sc);
+  });
+  // Poster pays to pin their project to the top of Hub Jobs. The server sets the price
+  // and only marks the project featured after Razorpay confirms the payment.
+  async function payFeature(id, btn) {
+    const label = btn.textContent; btn.disabled = true; btn.textContent = "Opening Razorpay…";
+    const reset = () => { btn.disabled = false; btn.textContent = label; };
+    try {
+      if (!(await loadRazorpay())) throw new Error("Could not load Razorpay. Check your connection.");
+      const o = await api("/api/feature", { method: "POST", headers: { "x-manage-key": keys[id] }, body: JSON.stringify({ action: "order", projectId: id }) });
+      const rzp = new window.Razorpay({
+        key: o.keyId, order_id: o.orderId, amount: o.amount, currency: "INR",
+        name: "FreelanceHub", description: `Feature “${o.title}” for ${o.days} days`.slice(0, 250),
+        theme: { color: "#4f46e5" },
+        handler: async resp => {
+          btn.textContent = "Confirming payment…";
+          try {
+            const c = await api("/api/feature", { method: "POST", body: JSON.stringify({ action: "confirm", ...resp }) });
+            cache.set(id, c.item);
+            hub.items = hub.items.map(p => p.id === id ? c.item : p); renderHub(); renderMyProjects();
+          } catch (ex) { alert(ex.message + " Payment ID: " + resp.razorpay_payment_id); reset(); }
+        },
+        modal: { ondismiss: reset }
+      });
+      rzp.on("payment.failed", r => alert("Payment failed: " + ((r.error && r.error.description) || "please try again")));
+      rzp.open();
+    } catch (ex) { alert(ex.message); reset(); }
+  }
+
   // ---------- FreelanceHub jobs (posted here) ----------
   function hubCard(it) {
     cache.set(it.id, it);
     const t = tierOf(it.max), closed = it.closes && it.closes < Date.now();
     const on = window.FH.isSaved(it.id), applied = myApps[it.id]?.applicationId;
-    return `<article class="card" data-id="${esc(it.id)}" data-hub="1" tabindex="0">
-      <div class="card-top"><span class="badge" style="--c:var(--t-${t.id})">${t.name}</span><span class="badge hub">FreelanceHub</span></div>
+    const feat = isFeatured(it);
+    return `<article class="card${feat ? " featured" : ""}" data-id="${esc(it.id)}" data-hub="1" tabindex="0">
+      <div class="card-top"><span class="badge" style="--c:var(--t-${t.id})">${t.name}</span><span class="badge hub">FreelanceHub</span>${feat ? `<span class="badge feat">⭐ Featured</span>` : ""}</div>
       <h3>${esc(it.title)}</h3>
       <div class="budget">${budget(it)}</div>
       <div class="idline">FreelanceHub · ${esc(it.id)}</div>
@@ -254,6 +297,7 @@
     let list = hub.items;
     if (hub.q) { const w = hub.q.toLowerCase().split(/\s+/); list = list.filter(it => { const t = [it.title, it.description, it.category, it.postedBy, ...(it.skills || [])].join(" ").toLowerCase(); return w.every(x => t.includes(x)); }); }
     list = sortItems(list, hub.sort);
+    list = [...list.filter(isFeatured), ...list.filter(it => !isFeatured(it))]; // paid listings stay on top
     st.innerHTML = `<span class="live-dot"></span> ${hub.items.length} project${hub.items.length === 1 ? "" : "s"} posted on FreelanceHub · apply directly on this page`;
     $("#hlist").innerHTML = list.length ? list.map(hubCard).join("")
       : `<div class="empty">${hub.items.length ? "No FreelanceHub jobs match your search." : "No projects have been posted on FreelanceHub yet."}<br/><br/><button class="btn primary" data-post>+ Post the first project</button></div>`;
@@ -344,7 +388,7 @@
         const d = await api(`/api/applications?projectId=${encodeURIComponent(id)}`, { headers: { "x-manage-key": keys[id] } });
         cache.set(id, d.project); applicantsCache.set(id, d.applications);
         row.innerHTML = `<div><h3>${esc(d.project.title)}</h3><div class="meta"><span>${budget(d.project)}</span><span>Posted ${fmtDate(d.project.posted)}</span>${d.project.closes ? `<span>⏳ ${daysLeft(d.project.closes)}</span>` : ""}</div></div>
-          <div class="row-actions"><button class="btn sm primary" data-applicants>View applications (${d.applications.length})</button><button class="btn sm" data-manage-link>Manage link</button><button class="btn sm ghost" data-delete-project>Delete</button></div>`;
+          <div class="row-actions"><button class="btn sm primary" data-applicants>View applications (${d.applications.length})</button><button class="btn sm" data-manage-link>Manage link</button>${featureButton(d.project)}<button class="btn sm ghost" data-delete-project>Delete</button></div>`;
       } catch (e) {
         row.innerHTML = `<div><h3>${esc(id)}</h3><div class="meta"><span>⚠️ ${esc(e.message)}</span></div></div><div class="row-actions"><button class="btn sm ghost" data-forget>Remove</button></div>`;
       }
@@ -367,6 +411,7 @@
     const row = e.target.closest("[data-mine]"); if (!row) return;
     const id = row.dataset.mine;
     if (e.target.closest("[data-applicants]")) showApplicants(id);
+    if (e.target.closest("[data-feature]")) payFeature(id, e.target.closest("[data-feature]"));
     if (e.target.closest("[data-manage-link]")) { const link = `${location.origin}/#manage=${id}.${keys[id]}`; const ok = await copyText(link); e.target.textContent = ok ? "✓ Link copied" : link; }
     if (e.target.closest("[data-forget]")) { keys = Object.fromEntries(Object.entries(keys).filter(([k]) => k !== id)); store.set(LS_KEYS, keys); renderMyProjects(); }
     if (e.target.closest("[data-delete-project]") && confirm("Delete this project and all its applications? This can't be undone.")) {

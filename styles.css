@@ -229,3 +229,7 @@ h4.sec { margin: 22px 0 4px; }
   .mobile-nav { display: flex; flex-wrap: wrap; }
   .mobile-nav .nav-btn { flex: 1 1 auto; font-size: 13px; padding: 8px 10px; }
 }
+
+/* Featured (paid) listings */
+.badge.feat { background: #f0c040; color: #1a1300; }
+.card.featured { border-color: #f0c040; box-shadow: 0 0 0 1px #f0c040 inset; }

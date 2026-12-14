@@ -31,6 +31,11 @@ A fast, zero-dependency web app for discovering freelance projects and tenders a
 - Post your own project, and save/bookmark projects (stored in the browser)
 - Light/dark theme, responsive layout
 
+## Featured listings (Razorpay)
+- A poster can pin their FreelanceHub project to the top of **Hub Jobs** for 30 days from **My projects → ⭐ Feature**.
+- Paid with Razorpay Checkout (UPI, cards, netbanking, wallets). `/api/feature` creates the order on the server, verifies Razorpay's signature, then re-reads the order from Razorpay before marking the project featured, so the price and project can't be changed in the browser.
+- Set in Vercel → Environment Variables: `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` (use `rzp_test_…` keys first), optional `FEATURE_PRICE_INR` (default 499). Without keys the Feature button stays hidden.
+
 ## Run locally
 ```bash
 npx vercel dev
