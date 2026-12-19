@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Investor Portal Prototype</title>
+<meta name="description" content="Working prototype of an investor portal and owner dashboard: five-stage investor journey, NDA gate, timed access tiers, interactive region-to-site-plan map, campaign drips that stop on reply, and permissioned AI agents with human approval. Fictional company, illustrative figures." />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏔️</text></svg>" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+:root{--bg:#f4f1ea;--surface:#fffdf8;--surface-2:#f0ebe0;--text:#1f241f;--muted:#646a60;--border:#e0d9ca;--accent:#2e4a3a;--accent-2:#3f6b52;--gold:#c99a2e;--gold-soft:#f6e7c1;--ok:#2f7d4f;--ok-bg:#e3f1e8;--warn:#9a6a00;--warn-bg:#fbefcf;--bad:#b42318;--bad-bg:#fde6e3;--shadow:0 1px 2px rgba(0,0,0,.04),0 8px 22px rgba(30,30,10,.06)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#121512;--surface:#1a1e1a;--surface-2:#232823;--text:#ece8de;--muted:#a3a89c;--border:#30362f;--accent:#8fc4a4;--accent-2:#6ea886;--gold:#e0b64c;--gold-soft:#3b3218;--ok:#7dd99a;--ok-bg:#183021;--warn:#f0c060;--warn-bg:#3a2f12;--bad:#ff9b8f;--bad-bg:#3b1d1a;--shadow:none}}
+:root[data-theme=dark]{--bg:#121512;--surface:#1a1e1a;--surface-2:#232823;--text:#ece8de;--muted:#a3a89c;--border:#30362f;--accent:#8fc4a4;--accent-2:#6ea886;--gold:#e0b64c;--gold-soft:#3b3218;--ok:#7dd99a;--ok-bg:#183021;--warn:#f0c060;--warn-bg:#3a2f12;--bad:#ff9b8f;--bad-bg:#3b1d1a;--shadow:none}
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 Inter,system-ui,sans-serif;background:var(--bg);color:var(--text)}
+h1,h2,h3{font-family:Fraunces,Georgia,serif;letter-spacing:-.01em}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+header{background:var(--surface);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:20}
+header .wrap{display:flex;align-items:center;gap:12px;flex-wrap:wrap;min-height:62px;padding-top:8px;padding-bottom:8px}
+.brand{font-family:Fraunces,serif;font-weight:700;font-size:19px}.brand small{font-family:Inter;font-weight:500;color:var(--muted);font-size:12px;margin-left:6px}
+.seg{display:inline-flex;background:var(--surface-2);border-radius:10px;padding:3px}
+.seg button{font:inherit;font-size:13px;font-weight:600;border:0;background:none;color:var(--muted);padding:6px 12px;border-radius:8px;cursor:pointer}
+.seg button.on{background:var(--surface);color:var(--text);box-shadow:var(--shadow)}
+.clock{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
+.btn{font:inherit;font-weight:600;font-size:14px;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:10px;padding:8px 14px;cursor:pointer}
+.btn:hover{border-color:var(--accent)}.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}.btn.gold{background:var(--gold);border-color:var(--gold);color:#1d1606}
+.btn.sm{font-size:12.5px;padding:5px 10px;border-radius:8px}.btn:disabled{opacity:.45;cursor:not-allowed}
+.banner{background:var(--gold-soft);border-bottom:1px solid var(--border);font-size:13px}.banner .wrap{padding:8px 16px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:16px;box-shadow:var(--shadow);min-width:0}
+.muted{color:var(--muted)}.small{font-size:13px}.hidden{display:none!important}
+/* investor */
+.coins{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:18px 0 12px}
+.coin{display:flex;align-items:center;gap:8px;font:inherit;font-size:13px;font-weight:600;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:99px;padding:5px 12px 5px 5px;cursor:pointer}
+.coin i{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:800;border:2px solid var(--border);color:var(--muted);background:var(--surface-2)}
+.coin.done i{background:radial-gradient(circle at 35% 30%,#ffe9a8,var(--gold) 60%,#8f6a14);border-color:#a37a1c;color:#4a3405}
+.coin.current{border-color:var(--gold)}.coin.locked{opacity:.5;cursor:not-allowed}
+.line{flex:0 0 14px;height:2px;background:var(--border)}
+.access{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 14px;border-radius:12px;background:var(--ok-bg);color:var(--ok);font-size:14px;font-weight:600}
+.access.warn{background:var(--warn-bg);color:var(--warn)}.access.bad{background:var(--bad-bg);color:var(--bad)}
+.stage{margin-top:14px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.stat .label{font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}.stat .value{font-size:26px;font-weight:700;font-family:Fraunces,serif}
+.nda{max-height:220px;overflow:auto;background:var(--surface-2);border-radius:10px;padding:12px 14px;font-size:13.5px}
+input[type=text],input[type=number],select{font:inherit;padding:8px 10px;border-radius:9px;border:1px solid var(--border);background:var(--surface-2);color:var(--text)}
+label.chk{display:flex;gap:8px;align-items:center;font-size:14px}
+.map-wrap{position:relative;border-radius:12px;overflow:hidden;border:1px solid var(--border);background:#dfe8d9}
+.map-wrap svg{display:block;width:100%;height:auto}
+.crumbs{display:flex;gap:6px;align-items:center;margin-bottom:8px;font-size:13px;flex-wrap:wrap}
+.crumbs button{font:inherit;border:0;background:none;color:var(--accent);cursor:pointer;padding:0;font-weight:600}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin-top:8px}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:4px}
+.doc{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border)}
+.bars{display:flex;align-items:flex-end;gap:10px;height:150px;padding-top:10px}
+.bars div{flex:1;background:var(--accent-2);border-radius:6px 6px 0 0;position:relative;min-width:18px}
+.bars div span{position:absolute;top:-18px;left:0;right:0;text-align:center;font-size:11px;color:var(--muted)}
+.bars-x{display:flex;gap:10px}.bars-x span{flex:1;text-align:center;font-size:11px;color:var(--muted)}
+/* admin */
+.admin-grid{display:grid;grid-template-columns:2fr 1fr;gap:14px;margin-top:14px}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--border);vertical-align:middle;white-space:nowrap}
+th{color:var(--muted);font-weight:600;background:var(--surface-2)}
+.table-wrap{overflow:auto;border:1px solid var(--border);border-radius:10px}
+.mini-coins{display:inline-flex;gap:2px}.mini-coins b{width:10px;height:10px;border-radius:50%;background:var(--border);display:inline-block}.mini-coins b.on{background:var(--gold)}
+.pill{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--surface-2);color:var(--muted)}
+.pill.ok{background:var(--ok-bg);color:var(--ok)}.pill.warn{background:var(--warn-bg);color:var(--warn)}.pill.bad{background:var(--bad-bg);color:var(--bad)}
+.funnel .row{display:grid;grid-template-columns:130px 1fr 90px;gap:8px;align-items:center;font-size:13px;margin:6px 0}
+.funnel .bar{height:22px;border-radius:6px;background:var(--accent-2);min-width:4px}
+.progress{height:10px;border-radius:5px;background:var(--surface-2);overflow:hidden}.progress i{display:block;height:100%;background:var(--gold)}
+.alert{display:flex;gap:8px;padding:8px 0;border-bottom:1px solid var(--border);font-size:13.5px}
+.drip{display:flex;gap:6px;flex-wrap:wrap}.drip span{font-size:11.5px;padding:3px 8px;border-radius:99px;background:var(--surface-2);color:var(--muted)}
+.drip span.sent{background:var(--ok-bg);color:var(--ok)}.drip span.stopped{background:var(--bad-bg);color:var(--bad);text-decoration:line-through}
+.agent{border:1px solid var(--border);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.agent .perms{display:flex;gap:10px;flex-wrap:wrap;font-size:12.5px;margin-top:6px}
+.brief{white-space:pre-wrap;background:var(--surface-2);border-radius:10px;padding:12px;font-size:13.5px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--border);margin-top:16px;overflow-x:auto}
+.tabs button{font:inherit;font-weight:600;font-size:14px;border:0;background:none;color:var(--muted);padding:10px 14px;cursor:pointer;border-bottom:3px solid transparent;white-space:nowrap}
+.tabs button.on{color:var(--text);border-bottom-color:var(--gold)}
+dialog{border:1px solid var(--border);border-radius:14px;background:var(--surface);color:var(--text);width:min(680px,calc(100vw - 32px));padding:0}
+dialog::backdrop{background:rgba(10,12,10,.55)}
+.watermark{position:relative;padding:24px;min-height:260px;overflow:hidden}
+.watermark::after{content:attr(data-wm);position:absolute;inset:0;display:grid;place-items:center;transform:rotate(-24deg);font-size:26px;font-weight:700;color:rgba(180,40,30,.16);pointer-events:none;white-space:pre;text-align:center}
+footer{color:var(--muted);font-size:12.5px;padding:24px 0}
+@media(max-width:900px){.grid2,.grid3,.admin-grid{grid-template-columns:1fr}.grid4{grid-template-columns:1fr 1fr}.clock{margin-left:0}}
+@media(max-width:520px){.grid4{grid-template-columns:1fr}.funnel .row{grid-template-columns:96px 1fr 70px}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="brand">🏔️ Ridgeline Basin <small>Investor Portal · prototype</small></div>
+  <div class="seg" id="roleSeg"><button data-role="investor" class="on">Investor view</button><button data-role="admin">Owner / Admin</button></div>
+  <div class="clock"><span>Simulated day <b id="dayNo">0</b></span><button class="btn sm" data-adv="1">+1 day</button><button class="btn sm" data-adv="7">+7 days</button><button class="btn sm" id="resetBtn">Reset</button></div>
+</div></header>
+<div class="banner"><div class="wrap">⚠️ <b>Prototype with a fictional company and illustrative figures.</b> Not an offer of securities. Use <b>+1 / +7 days</b> to watch emails send and access expire, and switch to <b>Owner / Admin</b> to see what the investor's actions trigger.</div></div>
+
+<main class="wrap">
+  <!-- INVESTOR -->
+  <section id="investor">
+    <div class="seg" style="margin-top:16px" id="campSeg"><button data-camp="lending" class="on">Campaign 1 · Lending</button><button data-camp="buy">Campaign 2 · Buy Now</button></div>
+    <div class="coins" id="coins"></div>
+    <div id="accessBar"></div>
+    <div class="stage" id="stage"></div>
+  </section>
+
+  <!-- ADMIN -->
+  <section id="admin" class="hidden">
+    <div class="tabs" id="adminTabs"></div>
+    <div id="adminBody"></div>
+  </section>
+
+  <footer>Prototype: everything runs in the browser with simulated data. In the production build, access tiers, NDA signatures and the audit log are enforced server-side with role-based permissions; emails go through an authenticated sending domain (SPF/DKIM/DMARC) with reply detection; the AI agents run on an approved knowledge base; and every external action waits for owner approval.</footer>
+</main>
+
+<dialog id="docModal"></dialog>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const usd = n => "$" + Math.round(n).toLocaleString("en-US");
+const STAGES = ["Investment Highlights", "NDA", "Maps", "Financials", "Due Diligence"];
+const DRIP = [1, 3, 7, 14, 21, 30];
+const DRIP_SUBJECTS = {
+  lending: ["Introducing the Ridgeline Basin note", "Collateral and site overview", "How the lending terms work", "Construction timeline update", "Q&A recap from investors", "Final allocation window"],
+  buy: ["Own a cabin lot near the park", "Lot map: available sites", "Pricing and reservation steps", "Builder partners and design options", "Owner amenities walkthrough", "Last lots in Phase 1"]
+};
+
+// ---------------- state ----------------
+let S;
+function seed() {
+  const inv = (id, name, firm, source, campaign, stage, tier, startDay, extra = {}) => ({ id, name, firm, source, campaign, stage, tier, start: startDay, granted: startDay, replied: false, unsub: false, sent: [], lastActive: startDay, commitment: 0, lot: null, ...extra });
+  return {
+    day: 0, role: "investor", camp: "lending", tab: "Dashboard", mapLevel: 0,
+    me: inv("me", "You (demo investor)", "Demo Family Office", "Website", "lending", 0, 30, 0, { ndaName: "" }),
+    investors: [
+      inv("i1", "Alicia Moreno", "Moreno Capital", "LinkedIn", "lending", 5, 90, -20, { commitment: 250000, sent: [1, 3, 7, 14], replied: true }),
+      inv("i2", "David Chen", "Northfork Partners", "Referral", "lending", 4, 30, -12, { sent: [1, 3, 7] }),
+      inv("i3", "Priya Nair", "—", "Crexi listing", "buy", 3, 30, -26, { sent: [1, 3, 7, 14, 21], lot: "L4" }),
+      inv("i4", "Tom Whitaker", "Whitaker Holdings", "Conference", "lending", 2, 10, -8, { sent: [1, 3, 7] }),
+      inv("i5", "Grace Liu", "—", "Website", "buy", 1, 10, -9, { sent: [1, 3, 7] }),
+      inv("i6", "Marcus Hale", "Hale Ventures", "LinkedIn", "lending", 1, 30, -2, { sent: [1] }),
+      inv("i7", "Sofia Rossi", "—", "Newsletter", "buy", 5, 90, -40, { sent: [1, 3, 7, 14], replied: true, lot: "L2", commitment: 389000 }),
+      inv("i8", "Ben Okafor", "Okafor Family Trust", "Referral", "lending", 3, 30, -27, { sent: [1, 3, 7, 14, 21] }),
+      inv("i9", "Hannah Berg", "—", "LoopNet (manual)", "buy", 0, 10, -1, { sent: [] }),
+      inv("i10", "Ravi Patel", "Patel Capital", "LinkedIn", "lending", 2, 30, -15, { sent: [1, 3, 7, 14], unsub: true }),
+    ],
+    lots: Array.from({ length: 12 }, (_, i) => ({ id: "L" + (i + 1), acres: [2.1, 2.4, 1.9, 3.2, 2.6, 2.2, 4.1, 3.6, 2.0, 2.8, 3.0, 5.2][i], price: [349, 369, 329, 449, 389, 359, 529, 489, 339, 409, 429, 649][i] * 1000, status: ["sold", "reserved", "available", "reserved", "available", "available", "available", "sold", "available", "available", "available", "available"][i] })),
+    lendingGoal: 4500000,
+    agents: [
+      { name: "Lead Research", desc: "Finds and enriches new prospect profiles from approved sources", perms: { read: true, add: true, edit: false, delete: false }, approval: true },
+      { name: "Contact / Address Verification", desc: "Verifies business emails and addresses before any send", perms: { read: true, add: false, edit: true, delete: false }, approval: false },
+      { name: "Campaign Preparation", desc: "Drafts segment, copy and schedule for owner approval", perms: { read: true, add: true, edit: true, delete: false }, approval: true },
+      { name: "Follow-up", desc: "Drafts personal follow-ups for stalled or expiring investors", perms: { read: true, add: true, edit: false, delete: false }, approval: true },
+      { name: "Daily Brief", desc: "Summarises sends, replies, stage moves and owner actions each morning", perms: { read: true, add: false, edit: false, delete: false }, approval: false }
+    ],
+    approvals: [], audit: [], brief: ""
+  };
+}
+function audit(who, what) { S.audit.unshift({ day: S.day, who, what }); }
+const all = () => [S.me, ...S.investors];
+const expiresIn = p => p.tier == null ? null : p.granted + p.tier - S.day;
+
+// ---------------- clock: drips, expiry, agents ----------------
+function advance(n) {
+  for (let k = 0; k < n; k++) {
+    S.day++;
+    for (const p of all()) {
+      const age = S.day - p.start;
+      if (DRIP.includes(age) && !p.replied && !p.unsub && !p.sent.includes(age) && p.stage < 5) {
+        p.sent.push(age);
+        audit("Automation", `Sent Day ${age} email "${DRIP_SUBJECTS[p.campaign][DRIP.indexOf(age)]}" to ${p.name}`);
+      }
+      const left = expiresIn(p);
+      if (left === 3) queueApproval(p, `Access for ${p.name} expires in 3 days. Draft: "Hi ${p.name.split(" ")[0]}, your data-room access ends soon. Shall I extend it so you can finish due diligence?"`);
+      if (left === 0) audit("System", `Access expired for ${p.name} (${p.tier}-day tier)`);
+    }
+    // a seeded investor replies on day 2 to show the stop rule
+    if (S.day === 2) { const d = S.investors.find(i => i.id === "i6"); d.replied = true; d.lastActive = S.day; audit("Inbox", `${d.name} replied to Day 1 email; drip stopped automatically`); }
+  }
+  render();
+}
+function queueApproval(p, text) {
+  if (S.approvals.some(a => a.pid === p.id && a.open)) return;
+  S.approvals.push({ id: Date.now() + Math.random(), pid: p.id, agent: "Follow-up", text, open: true, day: S.day });
+}
+
+// ---------------- investor view ----------------
+function renderCoins() {
+  const me = S.me, expired = expiresIn(me) <= 0;
+  $("#coins").innerHTML = STAGES.map((st, i) => {
+    const done = me.stage > i, cur = me.stage === i, locked = i > me.stage || expired;
+    return `${i ? '<span class="line"></span>' : ""}<button class="coin ${done ? "done" : ""} ${cur ? "current" : ""} ${locked && !done ? "locked" : ""}" data-go="${i}" ${locked && !done ? "disabled" : ""}><i>${done ? "★" : i + 1}</i>${st}</button>`;
+  }).join("");
+  const left = expiresIn(me);
+  $("#accessBar").innerHTML = left > 0
+    ? `<div class="access ${left <= 5 ? "warn" : ""}">⏳ ${me.tier}-day access · expires in <b>${left} day${left === 1 ? "" : "s"}</b> (day ${me.granted + me.tier}) · granted by the owner</div>`
+    : `<div class="access bad">🔒 Your ${me.tier}-day access has expired. Materials are locked. <button class="btn sm" id="reqExt">Request an extension</button></div>`;
+}
+let view = 0;
+function renderStage() {
+  const me = S.me, camp = S.camp, el = $("#stage");
+  if (expiresIn(me) <= 0) { el.innerHTML = `<div class="card"><h2 style="margin-top:0">Access expired</h2><p class="muted">Confidential materials are hidden once your access window ends. The owner has been notified and can extend your access in one click.</p></div>`; return; }
+  view = Math.min(view, me.stage);
+  const next = i => me.stage === i ? `<button class="btn gold" data-complete="${i}">Continue to ${STAGES[i + 1] || "finish"} →</button>` : "";
+  const H = {
+    0: () => `<div class="grid2"><div class="card"><h2 style="margin-top:0">${camp === "lending" ? "Senior secured lending opportunity" : "Own a cabin lot at Ridgeline Basin"}</h2>
+      <p class="muted">A fictional adventure-hospitality lodge and cabin community in the Greater Yellowstone region: trailheads, river access and year-round outdoor tourism.</p>
+      <ul>${(camp === "lending" ? ["Senior note secured by land and entitlements", "Illustrative target: 11% fixed, 24-month term", "Monthly interest reporting in the portal"] : ["12 homesites from 1.9 to 5.2 acres", "Owner access to lodge amenities and guided outings", "Reserve online, close with a title company"]).map(x => `<li>${x}</li>`).join("")}</ul>${next(0)}</div>
+      <div class="grid2" style="align-content:start">${(camp === "lending" ? [["Raise", "$4.5M"], ["Term", "24 mo"], ["Target rate", "11%"], ["Loan-to-value", "≤ 55%"]] : [["Homesites", "12"], ["From", "$329K"], ["Available", S.lots.filter(l => l.status === "available").length], ["Phase", "1 of 3"]]).map(([l, v]) => `<div class="card stat"><div class="label">${l}</div><div class="value">${v}</div><div class="small muted">illustrative</div></div>`).join("")}</div></div>`,
+    1: () => `<div class="card"><h2 style="margin-top:0">Non-disclosure agreement</h2><div class="nda"><p><b>Mutual NDA (demo text).</b> The recipient agrees to keep confidential all non-public information about Ridgeline Basin, including maps, financial models, site plans and due-diligence materials, to use it only to evaluate the opportunity, and not to share it without written consent. Access is personal, time-limited and logged. Documents are watermarked with the recipient's name.</p><p>This prototype records your typed name, the date and an audit entry. Production uses an e-signature provider with a tamper-evident certificate.</p></div>
+      ${me.stage > 1 ? `<p class="access" style="margin-top:12px">✔ Signed by ${esc(me.ndaName)} on day ${me.ndaDay}</p>` : `<div style="display:grid;gap:10px;margin-top:12px;max-width:440px"><input type="text" id="ndaName" placeholder="Type your full legal name" /><label class="chk"><input type="checkbox" id="ndaOk" /> I agree to the terms above</label><button class="btn gold" id="signNda">Sign NDA and unlock maps</button></div>`}</div>`,
+    2: () => `<div class="card">${mapHtml()}${me.stage === 2 ? `<div style="margin-top:12px">${next(2)}</div>` : ""}</div>`,
+    3: () => `<div class="grid2"><div class="card"><h2 style="margin-top:0">${camp === "lending" ? "Lending terms" : "Homesite pricing"}</h2>
+      ${camp === "lending" ? `<table><tr><td>Loan amount</td><td><b>$4,500,000</b></td></tr><tr><td>Interest</td><td><b>11% fixed, paid monthly</b></td></tr><tr><td>Term</td><td><b>24 months</b></td></tr><tr><td>Collateral</td><td>First position on 148 acres and entitlements</td></tr><tr><td>Minimum</td><td>$50,000</td></tr></table>
+        <div style="margin-top:12px"><div class="small muted">Committed so far</div><div class="progress"><i style="width:${Math.min(100, committed() / S.lendingGoal * 100)}%"></i></div><div class="small">${usd(committed())} of ${usd(S.lendingGoal)}</div></div>
+        <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><input type="number" id="commitAmt" min="50000" step="25000" value="${me.commitment || 100000}" style="width:160px" /><button class="btn primary" id="commitBtn">${me.commitment ? "Update" : "Indicate"} commitment</button></div>`
+      : `<div class="table-wrap"><table><tr><th>Lot</th><th>Acres</th><th>Price</th><th>Status</th></tr>${S.lots.map(l => `<tr><td>${l.id}</td><td>${l.acres}</td><td>${usd(l.price)}</td><td>${lotPill(l)}</td></tr>`).join("")}</table></div>`}
+      <p class="small muted">All figures are illustrative for this prototype.</p>${next(3)}</div>
+      <div class="card"><h3 style="margin-top:0">Projected lodge revenue (illustrative)</h3><div class="bars">${[1.2, 2.6, 3.9, 4.8, 5.4].map(v => `<div style="height:${v / 5.4 * 100}%"><span>$${v}M</span></div>`).join("")}</div><div class="bars-x">${["Y1", "Y2", "Y3", "Y4", "Y5"].map(y => `<span>${y}</span>`).join("")}</div></div></div>`,
+    4: () => `<div class="card"><h2 style="margin-top:0">Due diligence room</h2><p class="small muted">Every document is watermarked with your name and logged. Downloads can be switched off per access tier.</p>
+      ${["Title commitment & legal description", "Appraisal summary", "Engineered site plan", "Entitlement & zoning letters", camp === "lending" ? "Loan agreement (draft)" : "Purchase & reservation agreement (draft)", "Environmental Phase I summary"].map((d, i) => `<div class="doc"><span>📄 ${d}</span><button class="btn sm" data-doc="${esc(d)}">View</button></div>`).join("")}
+      ${me.stage === 4 ? `<div style="margin-top:12px"><button class="btn gold" data-complete="4">Mark due diligence complete ★</button></div>` : `<p class="access" style="margin-top:12px">★ All five stages complete. The owner has been notified.</p>`}</div>`
+  };
+  el.innerHTML = H[view]();
+}
+function lotPill(l) { return `<span class="pill ${l.status === "available" ? "ok" : l.status === "reserved" ? "warn" : "bad"}">${l.status}</span>`; }
+function committed() { return all().filter(p => p.campaign === "lending").reduce((s, p) => s + p.commitment, 0); }
+
+// ---------------- map: region → property → site plan ----------------
+function mapHtml() {
+  const lvl = S.mapLevel;
+  const crumbs = ["Region", "Property", "Site plan"].map((c, i) => i < lvl ? `<button data-map="${i}">${c}</button> ›` : i === lvl ? `<b>${c}</b>` : "").join(" ");
+  let svg;
+  if (lvl === 0) svg = `<svg viewBox="0 0 800 460" role="img" aria-label="Illustrative regional map">
+    <rect width="800" height="460" fill="#dfe8d9"/>
+    <path d="M60 80 L330 40 L380 210 L210 300 L70 250Z" fill="#b9d3b0" stroke="#8aa883"/><text x="150" y="160" font-size="15" fill="#3a5a3a" font-weight="600">Yellowstone National Park</text>
+    <path d="M200 320 L320 300 L360 430 L230 440Z" fill="#c4dbb9" stroke="#8aa883"/><text x="222" y="385" font-size="13" fill="#3a5a3a">Grand Teton NP</text>
+    <path d="M420 60 L760 90 L740 300 L470 260Z" fill="#cfe0c3" stroke="#9fb894" stroke-dasharray="5 4"/><text x="560" y="130" font-size="13" fill="#3a5a3a">National Forest</text>
+    <path d="M30 420 C200 360 300 380 420 300 S 640 220 790 260" stroke="#7fb4d9" stroke-width="6" fill="none"/><text x="610" y="252" font-size="12" fill="#2e6d99">River</text>
+    <circle cx="440" cy="330" r="6" fill="#555"/><text x="452" y="335" font-size="12" fill="#333">Gateway town · airport 35 min</text>
+    <g pointer-events="none"><line x1="530" y1="210" x2="330" y2="170" stroke="#555" stroke-dasharray="4 4"/><text x="410" y="178" font-size="11.5" fill="#333">≈ 40 min to park entrance</text>
+    <line x1="530" y1="210" x2="440" y2="330" stroke="#555" stroke-dasharray="4 4"/><text x="492" y="285" font-size="11.5" fill="#333">15 min</text></g>
+    <circle cx="530" cy="210" r="22" fill="#c99a2e" fill-opacity=".25" style="cursor:pointer" data-map="1"/><circle cx="530" cy="210" r="13" fill="#c99a2e" stroke="#7a5b12" stroke-width="3" style="cursor:pointer" data-map="1"/><text x="550" y="200" font-size="14" font-weight="700" fill="#1f241f" style="cursor:pointer" data-map="1">Ridgeline Basin ▸</text>
+    <text x="20" y="30" font-size="12" fill="#555">Illustrative map · not to scale</text></svg>`;
+  else if (lvl === 1) svg = `<svg viewBox="0 0 800 460" role="img" aria-label="Illustrative property map">
+    <rect width="800" height="460" fill="#dfe8d9"/>
+    <path d="M90 70 L700 60 L730 400 L80 410Z" fill="#cfe2c4" stroke="#2e4a3a" stroke-width="3"/><text x="104" y="95" font-size="13" font-weight="700" fill="#2e4a3a">Ridgeline Basin · 148 acres</text>
+    <path d="M80 300 C 250 260 420 330 730 250" stroke="#7fb4d9" stroke-width="10" fill="none"/><text x="560" y="250" font-size="12" fill="#2e6d99">River frontage</text>
+    <rect x="300" y="120" width="120" height="70" rx="8" fill="#8a6b4f"/><text x="318" y="160" font-size="13" fill="#fff">Lodge</text>
+    <path d="M180 360 L240 330 L270 370" stroke="#6b4f3a" stroke-width="3" fill="none"/><text x="168" y="390" font-size="12">Trailhead</text>
+    <rect x="460" y="100" width="220" height="140" rx="8" fill="#f6e7c1" stroke="#c99a2e" stroke-width="3" style="cursor:pointer" data-map="2"/><text x="478" y="176" font-size="15" font-weight="700" style="cursor:pointer" data-map="2">Phase 1 homesites ▸</text>
+    <text x="20" y="30" font-size="12" fill="#555">Illustrative · click Phase 1 to zoom</text></svg>`;
+  else {
+    const fill = { available: "#9fd3ae", reserved: "#f2d27a", sold: "#e8a49c" };
+    svg = `<svg viewBox="0 0 800 460" role="img" aria-label="Illustrative site plan">
+      <rect width="800" height="460" fill="#eef3ea"/><path d="M40 230 L760 230" stroke="#bbb" stroke-width="26"/><text x="360" y="235" font-size="11" fill="#555">Ridgeline Loop Rd</text>
+      ${S.lots.map((l, i) => { const x = 60 + (i % 6) * 118, y = i < 6 ? 60 : 260; return `<g data-lot="${l.id}" style="cursor:pointer"><rect x="${x}" y="${y}" width="104" height="130" rx="6" fill="${fill[l.status]}" stroke="#2e4a3a"/><text x="${x + 10}" y="${y + 26}" font-size="15" font-weight="700">${l.id}</text><text x="${x + 10}" y="${y + 48}" font-size="12">${l.acres} ac</text><text x="${x + 10}" y="${y + 68}" font-size="12">${usd(l.price / 1000)}K</text><text x="${x + 10}" y="${y + 116}" font-size="11">${l.status}</text></g>`; }).join("")}
+      <text x="20" y="30" font-size="12" fill="#555">Illustrative site plan · click a lot</text></svg>`;
+  }
+  return `<div class="crumbs">${crumbs}</div><div class="map-wrap">${svg}</div>
+    ${lvl === 2 ? `<div class="legend"><span><i class="sw" style="background:#9fd3ae"></i>available</span><span><i class="sw" style="background:#f2d27a"></i>reserved</span><span><i class="sw" style="background:#e8a49c"></i>sold</span></div><div id="lotInfo" class="small muted" style="margin-top:8px">Select a lot to see details${S.camp === "buy" ? " or express interest" : ""}.</div>` : `<p class="small muted">Click the highlighted marker to zoom in.</p>`}`;
+}
+
+// ---------------- admin view ----------------
+const ADMIN_TABS = ["Dashboard", "Investors", "Campaign emails", "AI agents", "Audit log"];
+function renderAdmin() {
+  $("#adminTabs").innerHTML = ADMIN_TABS.map(t => `<button class="${S.tab === t ? "on" : ""}" data-tab="${t}">${t}${t === "AI agents" && S.approvals.some(a => a.open) ? ` <span class="pill warn">${S.approvals.filter(a => a.open).length}</span>` : ""}</button>`).join("");
+  const people = all().filter(p => S.adminCamp === "all" || !S.adminCamp || p.campaign === S.adminCamp);
+  const campSel = `<div class="seg" id="adminCamp" style="margin:14px 0 0">${[["all", "Both campaigns"], ["lending", "Lending"], ["buy", "Buy Now"]].map(([k, l]) => `<button data-acamp="${k}" class="${(S.adminCamp || "all") === k ? "on" : ""}">${l}</button>`).join("")}</div>`;
+  const B = {
+    "Dashboard": () => {
+      const counts = STAGES.map((_, i) => people.filter(p => p.stage > i).length);
+      const total = people.length;
+      const expSoon = people.filter(p => { const l = expiresIn(p); return l > 0 && l <= 5; });
+      const expired = people.filter(p => expiresIn(p) <= 0 && p.stage < 5);
+      const stalled = people.filter(p => S.day - p.lastActive >= 7 && p.stage < 5 && expiresIn(p) > 0);
+      const bySource = {}; people.forEach(p => bySource[p.source] = (bySource[p.source] || 0) + 1);
+      return campSel + `<div class="grid4" style="margin-top:14px">
+        <div class="card stat"><div class="label">Prospects</div><div class="value">${total}</div></div>
+        <div class="card stat"><div class="label">NDA signed</div><div class="value">${counts[1]}</div><div class="small muted">${Math.round(counts[1] / total * 100)}% of prospects</div></div>
+        <div class="card stat"><div class="label">Lending committed</div><div class="value">${usd(committed())}</div><div class="progress"><i style="width:${committed() / S.lendingGoal * 100}%"></i></div><div class="small muted">of ${usd(S.lendingGoal)}</div></div>
+        <div class="card stat"><div class="label">Lots</div><div class="value">${S.lots.filter(l => l.status === "sold").length} sold · ${S.lots.filter(l => l.status === "reserved").length} reserved</div><div class="small muted">${S.lots.filter(l => l.status === "available").length} available${(() => { const iv = [...new Set(all().filter(p => p.lot && S.lots.find(l => l.id === p.lot)?.status === "available").map(p => p.lot))]; return iv.length ? ` · buyer interest: ${iv.join(", ")}` : ""; })()}</div></div></div>
+      <div class="admin-grid"><div class="card"><h3 style="margin-top:0">Investor funnel</h3><div class="funnel">${STAGES.map((s, i) => { const prev = i ? counts[i - 1] : total; const drop = prev ? Math.round((1 - counts[i] / prev) * 100) : 0; return `<div class="row"><span>${s}</span><div class="bar" style="width:${counts[i] / total * 100}%"></div><span class="small">${counts[i]} ${i ? `<span class="muted">(−${drop}%)</span>` : ""}</span></div>`; }).join("")}</div>
+        <p class="small muted">Count of prospects who completed each stage. Drop-off is measured against the stage before.</p>
+        <h3>Source attribution</h3><div class="funnel">${Object.entries(bySource).sort((a, b) => b[1] - a[1]).map(([s, n]) => `<div class="row"><span>${esc(s)}</span><div class="bar" style="width:${n / total * 100}%;background:var(--gold)"></div><span class="small">${n}</span></div>`).join("")}</div></div>
+      <div class="card"><h3 style="margin-top:0">Follow-up alerts</h3>
+        ${[...expired.map(p => `<div class="alert">🔒 <span><b>${esc(p.name)}</b>: access expired at ${STAGES[p.stage] || "done"}. <button class="btn sm" data-extend="${p.id}">Extend +30</button></span></div>`),
+           ...expSoon.map(p => `<div class="alert">⏳ <span><b>${esc(p.name)}</b>: access ends in ${expiresIn(p)} day(s)</span></div>`),
+           ...stalled.map(p => `<div class="alert">💤 <span><b>${esc(p.name)}</b>: no activity for ${S.day - p.lastActive} days at ${STAGES[p.stage] || "done"}</span></div>`),
+           ...(S.approvals.some(a => a.open) ? [`<div class="alert">🤖 <span><b>${S.approvals.filter(a => a.open).length}</b> agent draft(s) waiting for your approval. <button class="btn sm" data-tab="AI agents">Review</button></span></div>`] : [])].join("") || `<p class="muted small">Nothing needs your attention.</p>`}</div></div>`;
+    },
+    "Investors": () => campSel + `<div class="table-wrap" style="margin-top:14px"><table><tr><th>Investor</th><th>Campaign</th><th>Source</th><th>Stage</th><th>Access</th><th>Emails</th><th>Last active</th><th>Commitment / lot</th><th>Actions</th></tr>
+      ${people.map(p => { const l = expiresIn(p); return `<tr><td><b>${esc(p.name)}</b><br/><span class="small muted">${esc(p.firm)}</span></td><td>${p.campaign === "lending" ? "Lending" : "Buy Now"}</td><td>${esc(p.source)}</td>
+        <td><span class="mini-coins">${STAGES.map((_, i) => `<b class="${p.stage > i ? "on" : ""}"></b>`).join("")}</span> <span class="small">${p.stage >= 5 ? "Complete" : STAGES[p.stage]}</span></td>
+        <td>${l > 0 ? `<span class="pill ${l <= 5 ? "warn" : "ok"}">${p.tier}d · ${l} left</span>` : `<span class="pill bad">${p.tier}d · expired</span>`}</td>
+        <td>${p.unsub ? '<span class="pill bad">unsubscribed</span>' : p.replied ? '<span class="pill ok">replied · stopped</span>' : `<span class="small">Day ${p.sent.at(-1) || "–"} sent</span>`}</td>
+        <td class="small">day ${p.lastActive}</td><td class="small">${p.commitment ? usd(p.commitment) : ""}${p.lot ? " " + p.lot : ""}</td>
+        <td><select data-tier="${p.id}" class="small" title="Access tier"><option value="">Set access…</option><option value="10">10 days</option><option value="30">30 days</option><option value="90">90 days</option></select> <button class="btn sm" data-revoke="${p.id}">Revoke</button></td></tr>`; }).join("")}</table></div>
+      <p class="small muted">Setting a tier restarts the countdown from today. Every change is written to the audit log.</p>`,
+    "Campaign emails": () => `<div class="grid2" style="margin-top:14px">${["lending", "buy"].map(c => `<div class="card"><h3 style="margin-top:0">${c === "lending" ? "Campaign 1 · Lending" : "Campaign 2 · Buy Now"}</h3>
+      ${DRIP.map((d, i) => `<div class="doc"><span><b>Day ${d}</b> · ${DRIP_SUBJECTS[c][i]}</span><span class="pill">${all().filter(p => p.campaign === c && p.sent.includes(d)).length} sent</span></div>`).join("")}
+      <p class="small muted">Stops automatically on a reply, an unsubscribe, a bounce, or once the investor completes due diligence.</p></div>`).join("")}</div>
+      <div class="card" style="margin-top:14px"><h3 style="margin-top:0">Per-investor sequence</h3>${all().map(p => `<div class="doc"><span style="min-width:160px"><b>${esc(p.name)}</b></span><div class="drip">${DRIP.map(d => `<span class="${p.sent.includes(d) ? "sent" : (p.replied || p.unsub) ? "stopped" : ""}">Day ${d}</span>`).join("")}</div>
+        ${!p.replied && !p.unsub ? `<button class="btn sm" data-reply="${p.id}">Simulate reply</button>` : `<span class="pill ${p.unsub ? "bad" : "ok"}">${p.unsub ? "unsubscribed" : "replied"}</span>`}</div>`).join("")}</div>`,
+    "AI agents": () => `<div class="admin-grid"><div class="card"><h3 style="margin-top:0">Agents and permissions</h3><p class="small muted" style="margin-top:0">Delete is off by default. Agents marked "approval" draft actions and wait for you before anything leaves the system.</p>
+      ${S.agents.map((a, i) => `<div class="agent"><b>${a.name}</b> <span class="small muted">· ${a.desc}</span><div class="perms">${["read", "add", "edit", "delete"].map(k => `<label class="chk"><input type="checkbox" data-perm="${i}:${k}" ${a.perms[k] ? "checked" : ""}/> ${k}</label>`).join("")}<label class="chk"><input type="checkbox" data-appr="${i}" ${a.approval ? "checked" : ""}/> requires approval</label></div></div>`).join("")}</div>
+      <div class="card"><h3 style="margin-top:0">Approval queue</h3>${S.approvals.filter(a => a.open).map(a => `<div class="agent"><span class="small muted">${a.agent} agent · day ${a.day}</span><p style="margin:6px 0">${esc(a.text)}</p><button class="btn sm primary" data-approve="${a.id}">Approve & send</button> <button class="btn sm" data-reject="${a.id}">Reject</button></div>`).join("") || `<p class="small muted">No drafts waiting. Use +1 day: when an investor's access is 3 days from expiry, the Follow-up agent drafts a note here.</p>`}
+      <h3>Daily brief</h3><button class="btn sm" id="runBrief">Run Daily Brief agent</button><div class="brief" id="brief" style="margin-top:8px">${esc(S.brief || "Not run yet today.")}</div></div></div>`,
+    "Audit log": () => `<div class="card" style="margin-top:14px"><div class="table-wrap"><table><tr><th>Day</th><th>Actor</th><th>Event</th></tr>${S.audit.map(a => `<tr><td>${a.day}</td><td>${esc(a.who)}</td><td style="white-space:normal">${esc(a.what)}</td></tr>`).join("") || `<tr><td colspan="3" class="muted">No events yet. Act as the investor, or advance the clock.</td></tr>`}</table></div></div>`
+  };
+  $("#adminBody").innerHTML = B[S.tab]();
+}
+function dailyBrief() {
+  const y = S.day - 1, ev = S.audit.filter(a => a.day >= y);
+  const sends = ev.filter(e => /Sent Day/.test(e.what)).length, replies = ev.filter(e => /replied/.test(e.what)).length;
+  const moves = ev.filter(e => /completed|signed/i.test(e.what)).map(e => "• " + e.what);
+  const exp = all().filter(p => { const l = expiresIn(p); return l > 0 && l <= 5; }).map(p => `• ${p.name}: access ends in ${expiresIn(p)} day(s)`);
+  const pend = S.approvals.filter(a => a.open).length;
+  return `Daily brief · day ${S.day}\n\nSends (last 24h): ${sends} · Replies: ${replies}\nLending committed: ${usd(committed())} of ${usd(S.lendingGoal)} (${Math.round(committed() / S.lendingGoal * 100)}%)\nLots: ${S.lots.filter(l => l.status === "available").length} available, ${S.lots.filter(l => l.status === "reserved").length} reserved, ${S.lots.filter(l => l.status === "sold").length} sold\n\nStage moves:\n${moves.join("\n") || "• none"}\n\nNeeds your action:\n${[...exp, pend ? `• ${pend} agent draft(s) waiting for approval` : ""].filter(Boolean).join("\n") || "• nothing"}`;
+}
+
+// ---------------- render + events ----------------
+function render() {
+  $("#dayNo").textContent = S.day;
+  $("#investor").classList.toggle("hidden", S.role !== "investor");
+  $("#admin").classList.toggle("hidden", S.role !== "admin");
+  document.querySelectorAll("#roleSeg button").forEach(b => b.classList.toggle("on", b.dataset.role === S.role));
+  document.querySelectorAll("#campSeg button").forEach(b => b.classList.toggle("on", b.dataset.camp === S.camp));
+  if (S.role === "investor") { renderCoins(); renderStage(); } else renderAdmin();
+}
+function complete(i) {
+  const me = S.me;
+  if (me.stage !== i) return;
+  me.stage = i + 1; me.lastActive = S.day; view = Math.min(i + 1, 4);
+  audit(me.name, `completed stage ${i + 1}: ${STAGES[i]} (gold coin ${i + 1})`);
+  render(); window.scrollTo({ top: 0, behavior: "smooth" });
+}
+document.addEventListener("click", e => {
+  const t = e.target.closest("button,[data-map],[data-lot]"); if (!t) return;
+  const d = t.dataset;
+  if (d.role) { S.role = d.role; render(); }
+  else if (d.camp) { S.camp = d.camp; S.me.campaign = d.camp; render(); }
+  else if (d.adv) advance(+d.adv);
+  else if (d.go != null) { view = +d.go; renderStage(); }
+  else if (d.complete != null) complete(+d.complete);
+  else if (d.map != null) { S.mapLevel = +d.map; renderStage(); }
+  else if (d.lot) {
+    const l = S.lots.find(x => x.id === d.lot);
+    $("#lotInfo").innerHTML = `<b>${l.id}</b> · ${l.acres} acres · ${usd(l.price)} · ${lotPill(l)} ` + (S.camp === "buy" && l.status === "available" ? `<button class="btn sm gold" data-interest="${l.id}">Express interest</button>` : "");
+  }
+  else if (d.interest) { S.me.lot = d.interest; S.me.lastActive = S.day; audit(S.me.name, `expressed interest in lot ${d.interest}`); $("#lotInfo").innerHTML = `✔ Interest in <b>${d.interest}</b> recorded. The owner sees it on the dashboard.`; }
+  else if (d.doc) { $("#docModal").innerHTML = `<div class="watermark" data-wm="CONFIDENTIAL\n${esc(S.me.ndaName || S.me.name)} · day ${S.day}"><h3 style="margin-top:0">${esc(d.doc)}</h3><p class="muted">Placeholder document for the prototype. In production this is the real file, streamed with a per-viewer watermark. Downloads can be switched on or off per tier.</p><button class="btn" id="closeDoc">Close</button></div>`; $("#docModal").showModal(); audit(S.me.name, `viewed "${d.doc}"`); S.me.lastActive = S.day; }
+  else if (t.id === "closeDoc") $("#docModal").close();
+  else if (t.id === "signNda") {
+    const name = $("#ndaName").value.trim();
+    if (name.length < 3 || !$("#ndaOk").checked) { alert("Please type your full name and tick the agreement."); return; }
+    S.me.ndaName = name; S.me.ndaDay = S.day; audit(name, "signed the NDA (typed signature)"); complete(1);
+  }
+  else if (t.id === "commitBtn") { const v = +$("#commitAmt").value; if (v < 50000) return alert("Minimum is $50,000."); S.me.commitment = v; S.me.lastActive = S.day; audit(S.me.name, `indicated a ${usd(v)} lending commitment`); renderStage(); }
+  else if (t.id === "reqExt") { audit(S.me.name, "requested an access extension"); queueApproval(S.me, `${S.me.name} asked for an extension. Suggested: extend 30 days and reply "Done, you have access until day ${S.day + 30}."`); alert("Request sent. The owner sees it in Follow-up alerts and the approval queue."); }
+  else if (t.id === "resetBtn") { S = seed(); view = 0; render(); }
+  else if (d.tab) { S.tab = d.tab; S.role = "admin"; render(); }
+  else if (d.acamp) { S.adminCamp = d.acamp; renderAdmin(); }
+  else if (d.extend) { const p = all().find(x => x.id === d.extend); p.granted = S.day; p.tier = 30; audit("Owner", `extended ${p.name}'s access by 30 days`); renderAdmin(); }
+  else if (d.revoke) { const p = all().find(x => x.id === d.revoke); p.granted = S.day - p.tier; audit("Owner", `revoked access for ${p.name}`); renderAdmin(); }
+  else if (d.reply) { const p = all().find(x => x.id === d.reply); p.replied = true; p.lastActive = S.day; audit("Inbox", `${p.name} replied; drip stopped automatically`); renderAdmin(); }
+  else if (d.approve) { const a = S.approvals.find(x => String(x.id) === d.approve); a.open = false; const p = all().find(x => x.id === a.pid); if (/extend/i.test(a.text)) { p.granted = S.day; p.tier = 30; } audit("Owner", `approved ${a.agent} draft for ${p.name}${/extend/i.test(a.text) ? " (access extended 30 days)" : ""}`); renderAdmin(); }
+  else if (d.reject) { const a = S.approvals.find(x => String(x.id) === d.reject); a.open = false; audit("Owner", `rejected ${a.agent} draft`); renderAdmin(); }
+  else if (t.id === "runBrief") { S.brief = dailyBrief(); audit("Daily Brief agent", "generated the daily brief (read-only)"); renderAdmin(); }
+});
+document.addEventListener("change", e => {
+  const d = e.target.dataset;
+  if (d.tier && e.target.value) { const p = all().find(x => x.id === d.tier); p.tier = +e.target.value; p.granted = S.day; audit("Owner", `set ${p.name}'s access to ${p.tier} days`); renderAdmin(); }
+  if (d.perm) { const [i, k] = d.perm.split(":"); S.agents[i].perms[k] = e.target.checked; audit("Owner", `${e.target.checked ? "granted" : "removed"} "${k}" for ${S.agents[i].name} agent`); }
+  if (d.appr) { S.agents[d.appr].approval = e.target.checked; audit("Owner", `${e.target.checked ? "required" : "removed"} approval for ${S.agents[d.appr].name} agent`); }
+});
+S = seed(); render();
+</script>
+</body>
+</html>
