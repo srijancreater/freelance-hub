@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>AD Efficiency Predictor</title>
+<meta name="description" content="Browser-based anaerobic digester efficiency and methane-yield predictor with early warnings for acidification and foaming. Working prototype." />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚗️</text></svg>" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{--bg:#f6f7f4;--surface:#fff;--surface-2:#eef1ec;--text:#17201a;--muted:#5d6b62;--border:#dde3dc;--accent:#2f7d4f;--accent-soft:#e3f1e8;--ok:#2f7d4f;--watch:#b7791f;--alarm:#c53030;--shadow:0 1px 2px rgba(0,0,0,.04),0 6px 18px rgba(0,0,0,.05)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f1411;--surface:#161d18;--surface-2:#1e2721;--text:#e7eee9;--muted:#9aaba0;--border:#2a352d;--accent:#5fbf86;--accent-soft:#1c3125;--ok:#5fbf86;--watch:#e0a63b;--alarm:#f07171;--shadow:none}}
+:root[data-theme=dark]{--bg:#0f1411;--surface:#161d18;--surface-2:#1e2721;--text:#e7eee9;--muted:#9aaba0;--border:#2a352d;--accent:#5fbf86;--accent-soft:#1c3125;--ok:#5fbf86;--watch:#e0a63b;--alarm:#f07171;--shadow:none}
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text)}
+.wrap{max-width:1180px;margin:0 auto;padding:0 16px}
+header{border-bottom:1px solid var(--border);background:var(--surface)}
+header .wrap{display:flex;align-items:center;gap:12px;min-height:60px;flex-wrap:wrap;padding-top:8px;padding-bottom:8px}
+h1{font-size:18px;margin:0}h1 span{color:var(--muted);font-weight:500;font-size:14px;margin-left:6px}
+.btn{font:inherit;font-weight:600;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:10px;padding:8px 14px;cursor:pointer}
+.btn:hover{border-color:var(--accent)}.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.actions{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.hero{padding:28px 0 8px}.hero p{color:var(--muted);max-width:780px;margin:6px 0 0}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:16px;box-shadow:var(--shadow)}
+.grid{display:grid;gap:14px}.kpis{grid-template-columns:repeat(4,1fr);margin:16px 0}
+.kpi .label{font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.kpi .value{font-size:28px;font-weight:800;letter-spacing:-.02em}.kpi .sub{font-size:13px;color:var(--muted)}
+.two{grid-template-columns:2fr 1fr}.section-title{margin:0 0 8px;font-size:16px}
+.drop{border:2px dashed var(--border);border-radius:14px;padding:22px;text-align:center;background:var(--surface)}
+.drop.over{border-color:var(--accent);background:var(--accent-soft)}
+.muted{color:var(--muted)}.small{font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--border);vertical-align:top}
+th{color:var(--muted);font-weight:600;background:var(--surface-2)}
+.flag{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;color:#fff}
+.flag.ok{background:var(--ok)}.flag.watch{background:var(--watch)}.flag.alarm{background:var(--alarm)}
+.controls{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;align-items:end}
+label{display:grid;gap:4px;font-size:12px;font-weight:700;color:var(--muted)}
+input,select{font:inherit;padding:7px 9px;border-radius:8px;border:1px solid var(--border);background:var(--surface-2);color:var(--text)}
+.chart-box{position:relative;height:300px}.hidden{display:none!important}
+.table-wrap{overflow:auto;max-height:340px;border:1px solid var(--border);border-radius:10px}
+ul.clean{margin:6px 0 0;padding-left:18px}
+footer{color:var(--muted);font-size:13px;padding:28px 0}
+@media(max-width:900px){.kpis{grid-template-columns:repeat(2,1fr)}.two{grid-template-columns:1fr}.controls{grid-template-columns:1fr 1fr}}
+@media(max-width:520px){.kpis{grid-template-columns:1fr}.controls{grid-template-columns:1fr}.actions{margin-left:0}.actions .btn{flex:1 1 auto;text-align:center}.table-wrap table{min-width:560px}}
+main,section,.card,.grid>*{min-width:0}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>⚗️ AD Efficiency Predictor <span>working prototype</span></h1>
+  <div class="actions">
+    <button class="btn" id="sampleBtn">Load sample data</button>
+    <button class="btn" id="downloadSample">Download sample CSV</button>
+    <label class="btn primary" style="display:inline-block;color:#fff">Upload CSV / Excel<input type="file" id="file" accept=".csv,.xlsx,.xls" hidden /></label>
+  </div>
+</div></header>
+
+<main class="wrap">
+  <section class="hero">
+    <h2 style="margin:0">Predict digester efficiency and methane yield, with warnings before upsets happen</h2>
+    <p>Upload your daily operating logs, lab results and biogas data. The sample dataset is synthetic, generated to behave like a mesophilic digester with one overloading episode and one protein- and fat-rich feed episode. Everything runs in your browser and no data leaves your computer. The tool cleans the data, trains a model on your own history, checks it against a hold-out period, forecasts the next days from your planned feeding, and flags conditions that typically come before acidification, foaming or inhibition.</p>
+  </section>
+
+  <div id="dropZone" class="drop" style="margin-top:14px">
+    <b>Drop a CSV or Excel file here</b>, or use <b>Load sample data</b> to try 120 days of example plant data.<br/>
+    <span class="small muted">Expected columns (names are matched flexibly): date, feed_kg, vs_percent, temperature_c, ph, hrt_days, vfa_mg_l, alkalinity_mg_l, ammonia_mg_l, h2s_ppm, cn_ratio, biogas_m3, methane_pct, plus optional fats_pct, protein_pct and incident (e.g. "acidification" or "foaming" from your logbook).</span>
+  </div>
+
+  <div id="results" class="hidden">
+    <div class="grid kpis">
+      <div class="card kpi"><div class="label">Current efficiency</div><div class="value" id="kEff">—</div><div class="sub" id="kEffSub"></div></div>
+      <div class="card kpi"><div class="label">Specific methane yield</div><div class="value" id="kSmy">—</div><div class="sub">m³ CH₄ per kg VS fed (7-day avg)</div></div>
+      <div class="card kpi"><div class="label">Hold-out accuracy</div><div class="value" id="kAcc">—</div><div class="sub" id="kAccSub"></div></div>
+      <div class="card kpi"><div class="label">Incident recall</div><div class="value" id="kRec">—</div><div class="sub" id="kRecSub"></div></div>
+    </div>
+
+    <div class="grid two">
+      <div class="card"><h3 class="section-title">Efficiency: actual vs model</h3><div class="chart-box"><canvas id="fitChart"></canvas></div>
+        <p class="small muted" id="fitNote"></p></div>
+      <div class="card"><h3 class="section-title">Current status</h3><div id="statusBox"></div>
+        <h3 class="section-title" style="margin-top:14px">Data quality</h3><ul class="clean small" id="dq"></ul></div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <h3 class="section-title">Forecast: what happens with your planned operation?</h3>
+      <div class="controls">
+        <label>Days ahead<select id="fDays"><option>7</option><option selected>14</option><option>21</option><option>28</option></select></label>
+        <label>Feed change vs last 7 days (%)<input id="fFeed" type="number" value="0" step="5" min="-50" max="80" /></label>
+        <label>Temperature set-point (°C)<input id="fTemp" type="number" step="0.5" /></label>
+        <label>Reference BMP (m³ CH₄/kg VS)<input id="bmp" type="number" step="0.01" value="0.45" /></label>
+      </div>
+      <div class="chart-box" style="margin-top:12px"><canvas id="fcChart"></canvas></div>
+      <p class="small muted" id="fcNote"></p>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <h3 class="section-title">Early warnings</h3>
+      <p class="small muted" style="margin-top:0">Thresholds are calibrated on your logbook incidents when the incident column is present; otherwise standard process-engineering limits are used. <span class="flag watch">watch</span> <span class="flag alarm">alarm</span></p>
+      <div class="table-wrap"><table><thead><tr><th>Date</th><th>Level</th><th>Risk</th><th>Why</th><th>Logbook</th></tr></thead><tbody id="warnBody"></tbody></table></div>
+    </div>
+  </div>
+
+  <footer>Prototype for a browser-based anaerobic digester predictor. Model: ridge regression on cleaned, scaled operating and lab variables with lagged performance, with a chronological 80/20 train and hold-out split. Retrain at any time by uploading the updated file. The production version adds your plant's full lab panel and feedstock composition, a Python/Flask option and a user guide.</footer>
+</main>
+
+<script>
+"use strict";
+// ---------------- helpers ----------------
+const $ = s => document.querySelector(s);
+const fmt = (n, d = 1) => (n == null || !isFinite(n)) ? "—" : n.toFixed(d);
+const mean = a => a.reduce((s, x) => s + x, 0) / (a.length || 1);
+const std = a => { const m = mean(a); return Math.sqrt(mean(a.map(x => (x - m) ** 2))) || 1; };
+const quantile = (a, q) => { const s = [...a].sort((x, y) => x - y); const p = (s.length - 1) * q, b = Math.floor(p); return s[b] + (s[Math.min(b + 1, s.length - 1)] - s[b]) * (p - b); };
+function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+// ---------------- sample data (synthetic but process-realistic) ----------------
+function sampleData() {
+  const r = rng(42), gauss = () => { let u = 0, v = 0; while (!u) u = r(); while (!v) v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+  const rows = []; let vfa = 900, alk = 4200, ph = 7.35, nh3 = 1400, temp = 37.5;
+  const start = new Date("2026-08-01");
+  for (let d = 0; d < 120; d++) {
+    let feed = 2400 + 60 * Math.sin(d / 9) + gauss() * 40;
+    if (d >= 58 && d < 66) feed *= 1.25;               // overloading episode
+    let protein = 18 + gauss() * 1.5, fats = 9 + gauss();
+    if (d >= 92 && d < 100) { protein += 9; fats += 6; } // protein/fat-rich feedstock
+    temp += (37.5 - temp) * 0.3 + gauss() * 0.25; if (d === 80) temp -= 2.4;
+    const vs = 11 + gauss() * 0.5, hrt = 24 * 2400 / feed;
+    const olr = feed * vs / 100 / 1000;                 // t VS/day proxy
+    vfa += (olr - 0.26) * 2600 + (protein - 18) * 18 + gauss() * 50 - (vfa - 900) * 0.16;
+    vfa = Math.max(300, vfa);
+    alk += (4200 - alk) * 0.08 - Math.max(0, vfa - 1500) * 0.05 + gauss() * 40;
+    ph += (7.35 - ph) * 0.2 - Math.max(0, vfa / alk - 0.3) * 0.35 + gauss() * 0.02;
+    nh3 += (1400 + (protein - 18) * 120 - nh3) * 0.15 + gauss() * 30;
+    const h2s = 350 + (protein - 18) * 40 + gauss() * 30, cn = 24 - (protein - 18) * 0.6 + gauss() * 0.8;
+    const ratio = vfa / alk;
+    let eff = 80 * Math.exp(-((temp - 37.5) ** 2) / 30) * (0.45 + 0.55 / (1 + Math.exp((ratio - 0.42) * 14))) * (1 - Math.max(0, nh3 - 2500) / 6000) * (1 - Math.max(0, (fats - 12)) * 0.012);
+    eff = Math.max(25, eff + gauss() * 1.8);
+    const vsKg = feed * vs / 100, ch4 = eff / 100 * 0.45 * vsKg, mpct = 58 + (eff - 70) * 0.08 + gauss() * 0.6;
+    const biogas = ch4 / (mpct / 100);
+    let incident = "";
+    if (d === 64) incident = "acidification"; if (d === 97) incident = "foaming";
+    const day = new Date(start.getTime() + d * 864e5).toISOString().slice(0, 10);
+    const row = { date: day, feed_kg: +feed.toFixed(0), vs_percent: +vs.toFixed(2), temperature_c: +temp.toFixed(2), ph: +ph.toFixed(2), hrt_days: +hrt.toFixed(1), vfa_mg_l: +vfa.toFixed(0), alkalinity_mg_l: +alk.toFixed(0), ammonia_mg_l: +nh3.toFixed(0), h2s_ppm: +h2s.toFixed(0), cn_ratio: +cn.toFixed(1), protein_pct: +protein.toFixed(1), fats_pct: +fats.toFixed(1), biogas_m3: +biogas.toFixed(0), methane_pct: +mpct.toFixed(1), incident };
+    if (d === 33) row.ph = 9.9;                         // sensor glitch (outlier)
+    if (d === 45 || d === 46) row.vfa_mg_l = "";        // missing lab results
+    rows.push(row);
+  }
+  return rows;
+}
+const toCSV = rows => { const cols = Object.keys(rows[0]); return [cols.join(","), ...rows.map(r => cols.map(c => r[c]).join(","))].join("\n"); };
+
+// ---------------- parsing & column matching ----------------
+const ALIASES = {
+  date: ["date", "day", "timestamp"], feed_kg: ["feed_kg", "feed", "feed amount", "feed_amount", "substrate_kg"],
+  vs_percent: ["vs_percent", "vs", "vs%", "volatile solids"], temperature_c: ["temperature_c", "temperature", "temp", "temp_c"],
+  ph: ["ph"], hrt_days: ["hrt_days", "hrt", "retention", "retention time"], vfa_mg_l: ["vfa_mg_l", "vfa", "vfas"],
+  alkalinity_mg_l: ["alkalinity_mg_l", "alkalinity", "alk", "ta"], ammonia_mg_l: ["ammonia_mg_l", "ammonia", "nh3", "nh4", "tan"],
+  h2s_ppm: ["h2s_ppm", "h2s", "hydrogen sulphide", "hydrogen sulfide"], cn_ratio: ["cn_ratio", "c/n", "cn", "c_n"],
+  protein_pct: ["protein_pct", "protein"], fats_pct: ["fats_pct", "fats", "fat", "lipids"],
+  biogas_m3: ["biogas_m3", "biogas", "biogas flow", "gas_m3"], methane_pct: ["methane_pct", "methane", "ch4", "ch4%"],
+  incident: ["incident", "logbook", "event", "upset"]
+};
+function normalise(rawRows) {
+  const keys = Object.keys(rawRows[0] || {});
+  const map = {};
+  for (const [std, al] of Object.entries(ALIASES)) {
+    const k = keys.find(k => al.includes(k.trim().toLowerCase())) || keys.find(k => al.some(a => k.trim().toLowerCase().startsWith(a)));
+    if (k) map[std] = k;
+  }
+  const missing = ["feed_kg", "biogas_m3", "methane_pct"].filter(k => !map[k]);
+  if (missing.length) throw new Error("Missing required columns: " + missing.join(", "));
+  return rawRows.map(r => { const o = {}; for (const [s, k] of Object.entries(map)) o[s] = r[k]; return o; });
+}
+function parseCSV(text) {
+  const lines = text.trim().split(/\r?\n/); const head = lines[0].split(",").map(h => h.trim());
+  return lines.slice(1).map(l => { const v = l.split(","); const o = {}; head.forEach((h, i) => o[h] = v[i]); return o; });
+}
+
+// ---------------- cleaning pipeline ----------------
+const NUM = ["feed_kg", "vs_percent", "temperature_c", "ph", "hrt_days", "vfa_mg_l", "alkalinity_mg_l", "ammonia_mg_l", "h2s_ppm", "cn_ratio", "protein_pct", "fats_pct", "biogas_m3", "methane_pct"];
+function clean(rows) {
+  const report = { outliers: 0, filled: 0, cols: [] };
+  const present = NUM.filter(c => rows.some(r => r[c] !== undefined && r[c] !== "" && isFinite(+r[c])));
+  report.cols = present;
+  for (const c of present) {
+    let vals = rows.map(r => r[c] === "" || r[c] == null || !isFinite(+r[c]) ? null : +r[c]);
+    // Outliers: Hampel filter. A value is removed only when it is an isolated spike, far from the 7-day
+    // rolling median while its neighbours are not. Sustained excursions (real process upsets) are kept.
+    const ok = vals.filter(v => v != null), gMad = quantile(ok.map(v => Math.abs(v - quantile(ok, .5))), .5) || std(ok) * 0.1;
+    vals = vals.map((v, i) => {
+      if (v == null) return v;
+      const win = vals.slice(Math.max(0, i - 3), i + 4).filter((x, k) => x != null && k !== Math.min(3, i));
+      if (win.length < 3) return v;
+      const med = quantile(win, .5), mad = Math.max(quantile(win.map(x => Math.abs(x - med)), .5), gMad * 0.5);
+      if (Math.abs(v - med) > 6 * 1.4826 * mad) { report.outliers++; return null; }
+      return v;
+    });
+    // gaps: linear interpolation, edges carried
+    for (let i = 0; i < vals.length; i++) if (vals[i] == null) {
+      let a = i - 1; while (a >= 0 && vals[a] == null) a--;
+      let b = i + 1; while (b < vals.length && vals[b] == null) b++;
+      const va = a >= 0 ? vals[a] : null, vb = b < vals.length ? vals[b] : null;
+      vals[i] = va != null && vb != null ? va + (vb - va) * (i - a) / (b - a) : (va ?? vb ?? 0);
+      report.filled++;
+    }
+    rows.forEach((r, i) => r[c] = vals[i]);
+  }
+  return { rows, report };
+}
+
+// ---------------- features ----------------
+function derive(rows, bmp) {
+  rows.forEach((r, i) => {
+    const vs = r.vs_percent ?? 10;
+    r.vsKg = r.feed_kg * vs / 100;
+    r.ch4 = r.biogas_m3 * r.methane_pct / 100;
+    r.smy = r.vsKg > 0 ? r.ch4 / r.vsKg : 0;
+    r.eff = Math.min(120, r.smy / bmp * 100);
+    r.ratio = r.vfa_mg_l != null && r.alkalinity_mg_l ? r.vfa_mg_l / r.alkalinity_mg_l : null;
+    const prev = rows.slice(Math.max(0, i - 7), i);
+    r.feedJump = prev.length ? r.feed_kg / mean(prev.map(p => p.feed_kg)) - 1 : 0;
+    r.tempSwing = i ? Math.abs(r.temperature_c - rows[i - 1].temperature_c) : 0;
+    r.phTrend = i >= 3 ? r.ph - rows[i - 3].ph : 0;
+  });
+}
+// Features: operating + lab variables, standard inhibition terms (sigmoidal VFA/alkalinity response,
+// ammonia and fat thresholds, temperature deviation from optimum) and lagged performance.
+const sig = (x, c, k) => 1 / (1 + Math.exp((x - c) * k));
+const FEATS = r => {
+  const ratio = r.ratio ?? 0.25, nh3 = r.ammonia_mg_l ?? 1500, fats = r.fats_pct ?? 8, dT = (r.temperature_c - 37.5) ** 2;
+  return [r.feed_kg, r.temperature_c, dT, Math.exp(-dT / 30), r.ph, ratio, sig(ratio, 0.4, 15), Math.max(0, ratio - 0.3),
+    nh3, Math.max(0, nh3 - 2500), r.h2s_ppm ?? 300, r.cn_ratio ?? 22, fats, Math.max(0, fats - 12), r.feedJump, r.lagEff, r.lagEff3,
+    Math.exp(-dT / 30) * sig(ratio, 0.4, 15) * 80];
+};
+
+// ---------------- ridge regression ----------------
+function fitRidge(X, y, lambda = 1.0) {
+  const n = X[0].length, mu = [], sd = [];
+  for (let j = 0; j < n; j++) { const col = X.map(r => r[j]); mu[j] = mean(col); sd[j] = std(col); }
+  const Z = X.map(r => [1, ...r.map((v, j) => (v - mu[j]) / sd[j])]);
+  const m = n + 1, A = Array.from({ length: m }, () => Array(m).fill(0)), b = Array(m).fill(0);
+  Z.forEach((z, k) => { for (let i = 0; i < m; i++) { b[i] += z[i] * y[k]; for (let j = 0; j < m; j++) A[i][j] += z[i] * z[j]; } });
+  for (let i = 1; i < m; i++) A[i][i] += lambda;
+  // Gaussian elimination
+  for (let c = 0; c < m; c++) {
+    let p = c; for (let r = c + 1; r < m; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
+    [A[c], A[p]] = [A[p], A[c]]; [b[c], b[p]] = [b[p], b[c]];
+    for (let r = c + 1; r < m; r++) { const f = A[r][c] / A[c][c]; for (let k = c; k < m; k++) A[r][k] -= f * A[c][k]; b[r] -= f * b[c]; }
+  }
+  const w = Array(m).fill(0);
+  for (let i = m - 1; i >= 0; i--) { let s = b[i]; for (let k = i + 1; k < m; k++) s -= A[i][k] * w[k]; w[i] = s / A[i][i]; }
+  return x => w[0] + x.reduce((s, v, j) => s + w[j + 1] * (v - mu[j]) / sd[j], 0);
+}
+
+// ---------------- warnings ----------------
+function calibrate(rows, trainEnd) {
+  // Default engineering limits; tuned on logbook incidents when available.
+  const th = { ratioWatch: 0.3, ratioAlarm: 0.4, phAlarm: 6.8, jumpWatch: 0.25, nh3: 3000, h2s: 1000, fatWatch: 13 };
+  const inc = rows.slice(0, trainEnd).map((r, i) => ({ i, t: String(r.incident || "").toLowerCase() })).filter(x => x.t);
+  const tune = (key, kind, values, getter, dir) => {
+    const events = inc.filter(x => x.t.includes(kind)).map(x => x.i); if (!events.length) return;
+    let best = th[key], bestScore = -1;
+    for (const v of values) {
+      const fired = rows.slice(0, trainEnd).map(r => dir > 0 ? getter(r) >= v : getter(r) <= v);
+      const hits = events.filter(e => fired.slice(Math.max(0, e - 3), e + 1).some(Boolean)).length;
+      const falseDays = fired.filter(Boolean).length - hits;
+      const score = hits / events.length - falseDays / trainEnd * 0.8;
+      if (score > bestScore) { bestScore = score; best = v; }
+    }
+    th[key] = best; th.calibrated = true;
+  };
+  tune("ratioWatch", "acid", [0.25, 0.28, 0.3, 0.33, 0.36], r => r.ratio ?? 0, 1);
+  tune("jumpWatch", "foam", [0.15, 0.2, 0.25, 0.3], r => r.feedJump + Math.max(0, (r.fats_pct ?? 0) - 12) / 20 + Math.max(0, (r.protein_pct ?? 0) - 22) / 25, 1);
+  return th;
+}
+function warningsFor(r, th) {
+  const w = [];
+  const ratio = r.ratio;
+  if (ratio != null && ratio >= th.ratioAlarm) w.push(["alarm", "Acidification", `VFA/alkalinity ${fmt(ratio, 2)} ≥ ${th.ratioAlarm}`]);
+  else if (ratio != null && ratio >= th.ratioWatch) w.push(["watch", "Acidification", `VFA/alkalinity ${fmt(ratio, 2)} rising above ${fmt(th.ratioWatch, 2)}`]);
+  if (r.ph < th.phAlarm) w.push(["alarm", "Acidification", `pH ${fmt(r.ph, 2)} below ${th.phAlarm}`]);
+  else if (r.phTrend < -0.15) w.push(["watch", "Acidification", `pH fell ${fmt(-r.phTrend, 2)} in 3 days`]);
+  const foamIdx = r.feedJump + Math.max(0, (r.fats_pct ?? 0) - 12) / 20 + Math.max(0, (r.protein_pct ?? 0) - 22) / 25;
+  if (foamIdx >= th.jumpWatch) w.push([foamIdx >= th.jumpWatch * 1.6 ? "alarm" : "watch", "Foaming", `organic load ${r.feedJump >= 0 ? "+" : "−"}${fmt(Math.abs(r.feedJump) * 100, 0)}% vs 7-day mean${r.fats_pct > 12 ? `, fats ${fmt(r.fats_pct, 1)}%` : ""}${r.protein_pct > 22 ? `, protein ${fmt(r.protein_pct, 1)}%` : ""}`]);
+  if ((r.ammonia_mg_l ?? 0) >= th.nh3) w.push(["alarm", "Ammonia inhibition", `NH₃/NH₄ ${fmt(r.ammonia_mg_l, 0)} mg/L`]);
+  else if ((r.ammonia_mg_l ?? 0) >= th.nh3 * 0.8) w.push(["watch", "Ammonia inhibition", `NH₃/NH₄ ${fmt(r.ammonia_mg_l, 0)} mg/L approaching ${th.nh3}`]);
+  if ((r.h2s_ppm ?? 0) >= th.h2s) w.push(["watch", "Sulphide inhibition", `H₂S ${fmt(r.h2s_ppm, 0)} ppm`]);
+  if (r.tempSwing > 1.5) w.push(["watch", "Temperature shock", `${fmt(r.tempSwing, 1)} °C change in a day`]);
+  return w;
+}
+
+// ---------------- main analysis ----------------
+let charts = {}, state = null;
+function analyse(rawRows) {
+  const bmp = +$("#bmp").value || 0.45;
+  const { rows, report } = clean(normalise(rawRows).map(r => ({ ...r })));
+  if (rows.length < 30) throw new Error("Please provide at least 30 days (1 month) of records.");
+  derive(rows, bmp);
+  rows.forEach((r, i) => { r.lagEff = i ? rows[i - 1].eff : r.eff; r.lagEff3 = mean(rows.slice(Math.max(0, i - 3), i).map(x => x.eff)) || r.eff; });
+  const trainEnd = Math.floor(rows.length * 0.8);
+  const data = rows.slice(1);
+  const X = data.map(FEATS), y = data.map(r => r.eff);
+  const model = fitRidge(X.slice(0, trainEnd - 1), y.slice(0, trainEnd - 1), 2);
+  const pred = [null, ...X.map(model)];
+  const test = rows.map((r, i) => ({ i, a: r.eff, p: pred[i] })).filter(x => x.i >= trainEnd);
+  const within = test.filter(x => Math.abs(x.p - x.a) / x.a <= 0.10).length / test.length;
+  const mape = mean(test.map(x => Math.abs(x.p - x.a) / x.a));
+  const th = calibrate(rows, trainEnd);
+  const warn = rows.map((r, i) => ({ i, list: warningsFor(r, th) }));
+  const incidents = rows.map((r, i) => ({ i, t: String(r.incident || "").trim() })).filter(x => x.t);
+  const caught = incidents.filter(x => warn.slice(Math.max(0, x.i - 3), x.i + 1).some(w => w.list.length));
+  state = { rows, report, model, pred, trainEnd, within, mape, th, warn, incidents, caught, bmp };
+  render();
+}
+
+function render() {
+  const { rows, report, pred, trainEnd, within, mape, th, warn, incidents, caught } = state;
+  $("#results").classList.remove("hidden");
+  const last = rows[rows.length - 1], last7 = rows.slice(-7);
+  $("#kEff").textContent = fmt(last.eff, 1) + " %";
+  $("#kEffSub").textContent = `of reference BMP · ${last.date || "latest day"}`;
+  $("#kSmy").textContent = fmt(mean(last7.map(r => r.smy)), 3);
+  $("#kAcc").textContent = fmt(within * 100, 0) + " %";
+  $("#kAccSub").textContent = `of hold-out days within ±10 % (MAPE ${fmt(mape * 100, 1)} %) · target ≥ 90 %`;
+  $("#kRec").textContent = incidents.length ? fmt(caught.length / incidents.length * 100, 0) + " %" : "n/a";
+  $("#kRecSub").textContent = incidents.length ? `${caught.length} of ${incidents.length} logbook incidents warned up to 3 days ahead · target ≥ 80 %` : "Add an incident column to measure";
+  // status
+  const now = warn[warn.length - 1].list;
+  const lvl = now.some(w => w[0] === "alarm") ? "alarm" : now.length ? "watch" : "ok";
+  $("#statusBox").innerHTML = `<p><span class="flag ${lvl}">${lvl === "ok" ? "Stable" : lvl === "watch" ? "Watch" : "Alarm"}</span> ${now.length ? now.map(w => `<br/>• <b>${w[1]}</b>: ${w[2]}`).join("") : "No warning conditions on the latest day."}</p>
+    <p class="small muted">Thresholds ${th.calibrated ? "calibrated on your logbook" : "from standard limits"}: VFA/alk watch ${fmt(th.ratioWatch, 2)}, alarm ${th.ratioAlarm}; pH alarm ${th.phAlarm}; load-jump watch +${fmt(th.jumpWatch * 100, 0)} %.</p>`;
+  $("#dq").innerHTML = `<li>${rows.length} days loaded, ${report.cols.length} numeric variables used</li><li>${report.outliers} isolated spike(s) removed (Hampel filter; sustained process changes are kept)</li><li>${report.filled} missing value(s) filled by interpolation</li><li>Train: first ${trainEnd} days · Hold-out test: last ${rows.length - trainEnd} days</li>`;
+  // fit chart
+  const labels = rows.map((r, i) => r.date || "Day " + (i + 1));
+  charts.fit?.destroy();
+  charts.fit = new Chart($("#fitChart"), {
+    type: "line",
+    data: { labels, datasets: [
+      { label: "Actual efficiency %", data: rows.map(r => r.eff), borderColor: getVar("--text"), borderWidth: 1.5, pointRadius: 0 },
+      { label: "Model (train)", data: pred.map((p, i) => i < trainEnd ? p : null), borderColor: getVar("--accent"), borderWidth: 2, pointRadius: 0 },
+      { label: "Model (hold-out test)", data: pred.map((p, i) => i >= trainEnd ? p : null), borderColor: getVar("--watch"), borderWidth: 2.5, pointRadius: 0 },
+      { label: "Logbook incident", data: rows.map(r => r.incident ? r.eff : null), showLine: false, pointRadius: 6, pointStyle: "triangle", backgroundColor: getVar("--alarm"), borderColor: getVar("--alarm") }
+    ] },
+    options: chartOpts("Efficiency %")
+  });
+  $("#fitNote").textContent = "The hold-out period was never shown to the model during training. It is the honest test of how well predictions carry forward.";
+  // warnings table
+  const rowsHtml = warn.filter(w => w.list.length).reverse().map(w => w.list.map(([lv, risk, why], k) => `<tr><td>${k ? "" : labels[w.i]}</td><td><span class="flag ${lv}">${lv}</span></td><td>${risk}</td><td>${why}</td><td>${k ? "" : (rows[w.i].incident || "")}</td></tr>`).join("")).join("");
+  $("#warnBody").innerHTML = rowsHtml || `<tr><td colspan="5">No warning conditions found in this dataset.</td></tr>`;
+  if (!$("#fTemp").value) $("#fTemp").value = fmt(mean(rows.slice(-7).map(r => r.temperature_c)), 1);
+  forecast();
+}
+
+function forecast() {
+  if (!state) return;
+  const { rows, model, th } = state;
+  const days = +$("#fDays").value, feedChange = (+$("#fFeed").value || 0) / 100, temp = +$("#fTemp").value || 37.5;
+  const base = rows.slice(-7), last = { ...rows[rows.length - 1] };
+  const baseFeed = mean(base.map(r => r.feed_kg));
+  let hist = rows.slice(-3).map(r => r.eff), out = [], flags = [];
+  let ratio = last.ratio ?? 0.25;
+  for (let d = 1; d <= days; d++) {
+    const r = { ...last, feed_kg: baseFeed * (1 + feedChange), temperature_c: temp };
+    r.feedJump = d <= 7 ? feedChange * (1 - (d - 1) / 7) : 0;              // load step fades into the 7-day mean
+    ratio = Math.max(0.1, ratio + feedChange * 0.03 * (d <= 10 ? 1 : 0.3) - (ratio - (last.ratio ?? 0.25)) * 0.05);
+    r.ratio = ratio;
+    r.lagEff = hist[hist.length - 1]; r.lagEff3 = mean(hist.slice(-3));
+    const e = Math.max(0, model(FEATS(r)));
+    hist.push(e); out.push(e);
+    const w = warningsFor({ ...r, ph: last.ph - Math.max(0, ratio - 0.3) * 0.8, phTrend: 0, tempSwing: d === 1 ? Math.abs(temp - last.temperature_c) : 0 }, th);
+    flags.push(w.some(x => x[0] === "alarm") ? "alarm" : w.length ? "watch" : "ok");
+  }
+  const labels = Array.from({ length: days }, (_, i) => "Day +" + (i + 1));
+  const smy = out.map(e => e / 100 * state.bmp);
+  charts.fc?.destroy();
+  charts.fc = new Chart($("#fcChart"), {
+    type: "bar",
+    data: { labels, datasets: [
+      { type: "line", label: "Predicted efficiency %", data: out, borderColor: getVar("--accent"), borderWidth: 2.5, pointRadius: 3, yAxisID: "y" },
+      { type: "bar", label: "Risk level", data: flags.map(f => f === "ok" ? 0 : f === "watch" ? 1 : 2), backgroundColor: flags.map(f => f === "ok" ? getVar("--ok") + "55" : f === "watch" ? getVar("--watch") : getVar("--alarm")), yAxisID: "risk" }
+    ] },
+    options: { ...chartOpts("Efficiency %"), scales: { ...chartOpts().scales, risk: { position: "right", min: 0, max: 2, ticks: { stepSize: 1, callback: v => ["ok", "watch", "alarm"][v], color: getVar("--muted") }, grid: { display: false } } } }
+  });
+  const firstRisk = flags.findIndex(f => f !== "ok");
+  $("#fcNote").textContent = `Expected specific methane yield ${fmt(mean(smy), 3)} m³ CH₄/kg VS on average over the next ${days} days (efficiency ${fmt(mean(out), 1)} %). ` +
+    (firstRisk >= 0 ? `⚠️ Warning conditions expected from day +${firstRisk + 1} with this plan. Consider a smaller feed step.` : "No warning conditions expected with this plan.");
+}
+
+const getVar = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function chartOpts(yTitle) {
+  return { responsive: true, maintainAspectRatio: false, animation: { duration: 250 }, interaction: { mode: "index", intersect: false },
+    plugins: { legend: { labels: { color: getVar("--muted"), boxWidth: 12 } } },
+    scales: { x: { ticks: { color: getVar("--muted"), maxTicksLimit: 10 }, grid: { color: getVar("--border") } },
+      y: { title: { display: !!yTitle, text: yTitle, color: getVar("--muted") }, ticks: { color: getVar("--muted") }, grid: { color: getVar("--border") } } } };
+}
+
+// ---------------- wiring ----------------
+function run(rows) { try { analyse(rows); } catch (e) { alert(e.message); } }
+$("#sampleBtn").onclick = () => run(sampleData());
+$("#downloadSample").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([toCSV(sampleData())], { type: "text/csv" })); a.download = "digester_sample_120_days.csv"; a.click(); };
+async function readFile(f) {
+  if (/\.xlsx?$/i.test(f.name)) { const wb = XLSX.read(await f.arrayBuffer()); return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: "" }); }
+  return parseCSV(await f.text());
+}
+$("#file").onchange = async e => { const f = e.target.files[0]; if (f) run(await readFile(f)); };
+const dz = $("#dropZone");
+dz.ondragover = e => { e.preventDefault(); dz.classList.add("over"); };
+dz.ondragleave = () => dz.classList.remove("over");
+dz.ondrop = async e => { e.preventDefault(); dz.classList.remove("over"); const f = e.dataTransfer.files[0]; if (f) run(await readFile(f)); };
+["#fDays", "#fFeed", "#fTemp"].forEach(s => $(s).addEventListener("input", forecast));
+$("#bmp").addEventListener("change", () => state && run(state.rows.map(r => r)));
+</script>
+</body>
+</html>
