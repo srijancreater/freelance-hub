@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PDF Data Extractor</title>
+<meta name="description" content="Bulk-upload PDFs, scans and photos, pick the fields to extract, and download one Excel row per document, with missing or unclear values highlighted for review. Working prototype." />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📄</text></svg>" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+:root{--bg:#f5f6fa;--surface:#fff;--surface-2:#eef0f6;--text:#161a26;--muted:#5d6377;--border:#dfe2ec;--accent:#3b5bdb;--accent-soft:#e8edff;--ok:#2f855a;--warn:#b7791f;--warn-bg:#fff4d6;--bad:#c53030;--bad-bg:#ffe3e3;--shadow:0 1px 2px rgba(0,0,0,.04),0 6px 18px rgba(0,0,0,.05)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f1117;--surface:#171a23;--surface-2:#20242f;--text:#e8ebf3;--muted:#9aa1b5;--border:#2b303d;--accent:#8ea5ff;--accent-soft:#1f2645;--ok:#68d391;--warn:#f0b44c;--warn-bg:#3a2f12;--bad:#fc8181;--bad-bg:#3b1d1d;--shadow:none}}
+:root[data-theme=dark]{--bg:#0f1117;--surface:#171a23;--surface-2:#20242f;--text:#e8ebf3;--muted:#9aa1b5;--border:#2b303d;--accent:#8ea5ff;--accent-soft:#1f2645;--ok:#68d391;--warn:#f0b44c;--warn-bg:#3a2f12;--bad:#fc8181;--bad-bg:#3b1d1d;--shadow:none}
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text)}
+.wrap{max-width:1180px;margin:0 auto;padding:0 16px}
+header{border-bottom:1px solid var(--border);background:var(--surface)}
+header .wrap{display:flex;align-items:center;gap:12px;min-height:60px;flex-wrap:wrap;padding-top:8px;padding-bottom:8px}
+h1{font-size:18px;margin:0}h1 span{color:var(--muted);font-weight:500;font-size:14px;margin-left:6px}
+.btn{font:inherit;font-weight:600;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:10px;padding:8px 14px;cursor:pointer}
+.btn:hover{border-color:var(--accent)}.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.actions{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.hero{padding:26px 0 6px}.hero p{color:var(--muted);max-width:800px;margin:6px 0 0}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:16px;box-shadow:var(--shadow);min-width:0}
+.steps{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+.step-title{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:16px}
+.num{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--accent);color:#fff;font-size:13px;font-weight:700}
+.drop{border:2px dashed var(--border);border-radius:12px;padding:18px;text-align:center}
+.drop.over{border-color:var(--accent);background:var(--accent-soft)}
+.files{list-style:none;margin:10px 0 0;padding:0;font-size:13px;max-height:240px;overflow:auto}
+.files li{display:flex;justify-content:space-between;gap:8px;padding:6px 2px;border-bottom:1px solid var(--border)}
+.tag{font-size:11px;font-weight:700;padding:1px 8px;border-radius:99px;background:var(--surface-2);color:var(--muted);white-space:nowrap}
+.tag.ocr{background:var(--warn-bg);color:var(--warn)}.tag.text{background:var(--accent-soft);color:var(--accent)}.tag.err{background:var(--bad-bg);color:var(--bad)}
+.fields{display:flex;flex-wrap:wrap;gap:8px}
+.field{display:flex;align-items:center;gap:6px;border:1px solid var(--border);border-radius:99px;padding:4px 12px 4px 8px;font-size:14px;cursor:pointer;user-select:none;background:var(--surface)}
+.field input{margin:0}.field small{color:var(--muted)}
+.field.on{border-color:var(--accent);background:var(--accent-soft)}
+.add{display:flex;gap:8px;margin-top:10px}
+input[type=text]{font:inherit;padding:7px 10px;border-radius:8px;border:1px solid var(--border);background:var(--surface-2);color:var(--text);flex:1;min-width:0}
+.muted{color:var(--muted)}.small{font-size:13px}
+.table-wrap{overflow:auto;border:1px solid var(--border);border-radius:10px;margin-top:10px;max-height:460px}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{padding:7px 9px;border-bottom:1px solid var(--border);text-align:left;white-space:nowrap}
+th{background:var(--surface-2);color:var(--muted);position:sticky;top:0}
+td.missing{background:var(--warn-bg)}td.unclear{background:var(--bad-bg)}
+td small{display:block;color:var(--muted);font-size:11px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:4px;border:1px solid var(--border)}
+.progress{height:6px;border-radius:3px;background:var(--surface-2);overflow:hidden;margin-top:10px}.progress i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
+.result-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.result-head .btn{margin-left:auto}
+footer{color:var(--muted);font-size:13px;padding:26px 0}
+.hidden{display:none!important}
+@media(max-width:860px){.steps{grid-template-columns:1fr}}
+@media(max-width:520px){.actions{margin-left:0}.actions .btn{flex:1 1 auto}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>📄 PDF Data Extractor <span>working prototype</span></h1>
+  <div class="actions">
+    <button class="btn" id="sampleBtn">Load 6 sample documents</button>
+    <label class="btn primary">Upload PDFs / photos<input type="file" id="file" accept=".pdf,image/*" multiple hidden /></label>
+  </div>
+</div></header>
+
+<main class="wrap">
+  <section class="hero">
+    <h2 style="margin:0">Bulk-extract fields from PDFs, scans and photos into Excel</h2>
+    <p>Drop in a batch of documents. Text PDFs are read directly and scanned pages or photos go through OCR. The tool suggests the fields it finds, you tick the ones you want, and you download <b>one Excel row per document</b>. Missing or doubtful values are <b>highlighted for review</b>, never guessed. Everything runs in your browser and no file is uploaded anywhere.</p>
+  </section>
+
+  <div class="steps">
+    <div class="card">
+      <h3 class="step-title"><span class="num">1</span> Add documents</h3>
+      <div class="drop" id="drop"><b>Drop PDF, JPG or PNG files here</b><br/><span class="small muted">or use the buttons above. Multiple files at once are fine.</span></div>
+      <div class="progress"><i id="bar"></i></div>
+      <ul class="files" id="files"></ul>
+    </div>
+    <div class="card">
+      <h3 class="step-title"><span class="num">2</span> Choose fields to extract</h3>
+      <p class="small muted" id="fieldHint" style="margin-top:0">Suggestions appear after documents are read.</p>
+      <div class="fields" id="fields"></div>
+      <div class="add"><input type="text" id="custom" placeholder="Add a field, e.g. Policy number" /><button class="btn" id="addField">Add</button></div>
+      <div style="margin-top:14px"><button class="btn primary" id="extractBtn" disabled>Extract to table</button></div>
+    </div>
+  </div>
+
+  <div class="card hidden" id="resultCard" style="margin-top:14px">
+    <div class="result-head">
+      <h3 class="step-title" style="margin:0"><span class="num">3</span> Review and download</h3>
+      <span class="small muted" id="summary"></span>
+      <button class="btn primary" id="xlsxBtn">⬇ Download Excel</button>
+    </div>
+    <div class="legend" style="margin-top:8px"><span><i class="sw" style="background:var(--warn-bg)"></i>Not found: left blank for review</span><span><i class="sw" style="background:var(--bad-bg)"></i>Unclear: failed a check or low OCR confidence</span></div>
+    <div class="table-wrap"><table id="table"></table></div>
+  </div>
+
+  <footer>Prototype. In this demo, field detection and extraction use label patterns plus validators for email, phone, date, age, amount, PAN, GSTIN and PIN code. The production version adds an AI model (your own API key) for free-form documents where values aren't written as "Label: value", plus a server option for very large batches.</footer>
+</main>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+
+// ---------------- state ----------------
+const docs = [];             // { name, method: "text"|"ocr", text, lines:[{text, conf}], error }
+let fields = [];             // { key, label, count, on, kind }
+let results = [];
+let ocrWorker = null;
+
+// ---------------- reading documents ----------------
+async function getOcr() {
+  if (!ocrWorker) ocrWorker = await Tesseract.createWorker("eng");
+  return ocrWorker;
+}
+async function ocrImage(source) {
+  const w = await getOcr();
+  const { data } = await w.recognize(source);
+  return (data.lines || []).map(l => ({ text: l.text.replace(/\s+$/, ""), conf: l.confidence }));
+}
+function linesFromTextContent(tc) {
+  // Group text runs into lines by their y position, then order each line left to right.
+  const rows = new Map();
+  for (const it of tc.items) {
+    if (!it.str.trim()) continue;
+    const y = Math.round(it.transform[5] / 3) * 3;
+    if (!rows.has(y)) rows.set(y, []);
+    rows.get(y).push({ x: it.transform[4], s: it.str });
+  }
+  return [...rows.entries()].sort((a, b) => b[0] - a[0])
+    .map(([, items]) => ({ text: items.sort((a, b) => a.x - b.x).map(i => i.s).join(" ").replace(/\s+/g, " ").trim(), conf: 100 }));
+}
+async function readPdf(file, onPage) {
+  const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+  let lines = [], usedOcr = false;
+  for (let p = 1; p <= pdf.numPages; p++) {
+    const page = await pdf.getPage(p);
+    const tl = linesFromTextContent(await page.getTextContent());
+    if (tl.map(l => l.text).join("").length >= 20) lines.push(...tl);
+    else { // scanned page: render it and OCR
+      usedOcr = true;
+      const vp = page.getViewport({ scale: 2 });
+      const c = document.createElement("canvas"); c.width = vp.width; c.height = vp.height;
+      await page.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise;
+      lines.push(...await ocrImage(c));
+    }
+    onPage?.(p, pdf.numPages);
+  }
+  return { method: usedOcr ? "ocr" : "text", lines };
+}
+async function addFiles(fileList) {
+  const list = [...fileList].filter(f => /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name) || f.type.startsWith("image/"));
+  if (!list.length) return;
+  let done = 0;
+  for (const f of list) {
+    const d = { name: f.name, method: "…", lines: [], error: "" };
+    docs.push(d); renderFiles();
+    try {
+      const r = f.type.startsWith("image/") ? { method: "ocr", lines: await ocrImage(f) } : await readPdf(f);
+      Object.assign(d, r);
+    } catch (e) { d.method = "error"; d.error = String(e.message || e); }
+    d.text = d.lines.map(l => l.text).join("\n");
+    done++; $("#bar").style.width = (done / list.length * 100) + "%";
+    renderFiles();
+  }
+  suggestFields();
+}
+function renderFiles() {
+  $("#files").innerHTML = docs.map(d => `<li><span>${esc(d.name)}</span><span class="tag ${d.method === "ocr" ? "ocr" : d.method === "text" ? "text" : d.method === "error" ? "err" : ""}">${
+    d.method === "ocr" ? "scanned · OCR" : d.method === "text" ? "text PDF" : d.method === "error" ? "could not read" : "reading…"}</span></li>`).join("");
+}
+
+// ---------------- field suggestion ----------------
+const LABEL_LINE = /^\s*([A-Za-z][A-Za-z0-9 .\/()#&'-]{1,40}?)\s*[:：]\s*(.*\S)?\s*$/;
+const normKey = s => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+const DETECTORS = [
+  { key: "email", label: "Email", re: /[\w.+-]+@[\w-]+\.[\w.-]+/ },
+  { key: "phone", label: "Phone", re: /(?:\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}\b|\+?\d[\d\s-]{8,14}\d/ },
+  { key: "pan", label: "PAN", re: /\b[A-Z]{5}\d{4}[A-Z]\b/ },
+  { key: "gstin", label: "GSTIN", re: /\b\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]\b/ },
+  { key: "pincode", label: "PIN code", re: /\b[1-9]\d{5}\b/ },
+];
+function pairs(doc) {
+  const out = [];
+  doc.lines.forEach((l, i) => {
+    const m = l.text.match(LABEL_LINE);
+    if (m) out.push({ label: m[1].trim(), key: normKey(m[1]), value: (m[2] || "").trim(), conf: l.conf, line: i });
+  });
+  return out;
+}
+function suggestFields() {
+  const counts = new Map();
+  for (const d of docs.filter(d => d.lines.length)) {
+    const seen = new Set();
+    for (const p of pairs(d)) {
+      if (seen.has(p.key)) continue; seen.add(p.key);
+      const c = counts.get(p.key) || { key: p.key, label: p.label, count: 0, kind: "label" };
+      c.count++; counts.set(p.key, c);
+    }
+    for (const det of DETECTORS) if (det.re.test(d.text) && !counts.has(det.key) && ![...counts.keys()].some(k => k.includes(det.key))) {
+      const c = counts.get("~" + det.key) || { key: "~" + det.key, label: det.label + " (detected)", count: 0, kind: "detector", det };
+      c.count++; counts.set("~" + det.key, c);
+    }
+  }
+  const old = new Map(fields.map(f => [f.key, f]));
+  const n = docs.filter(d => d.lines.length).length || 1;
+  // Boilerplate (same value in every document, e.g. a declaration line) is suggested but not pre-selected.
+  const sameEverywhere = f => {
+    if (f.kind !== "label" || f.count < 3) return false;
+    const vals = new Set(docs.map(d => (pairs(d).find(p => p.key === f.key) || {}).value).filter(Boolean));
+    return vals.size === 1;
+  };
+  fields = [...counts.values()].filter(f => f.count >= Math.max(1, Math.ceil(n * 0.3)))
+    .sort((a, b) => b.count - a.count)
+    .map(f => { const constant = sameEverywhere(f); return { ...f, constant, on: old.has(f.key) ? old.get(f.key).on : f.count / n >= 0.5 && !constant }; });
+  for (const f of old.values()) if (f.kind === "custom") fields.push(f);
+  renderFields();
+}
+function renderFields() {
+  const n = docs.filter(d => d.lines.length).length;
+  $("#fieldHint").textContent = fields.length ? `Found in your ${n} document${n === 1 ? "" : "s"}. Fields present in at least half of them are pre-selected.` : "Suggestions appear after documents are read.";
+  $("#fields").innerHTML = fields.map((f, i) => `<label class="field ${f.on ? "on" : ""}"><input type="checkbox" data-i="${i}" ${f.on ? "checked" : ""}/>${esc(f.label)} ${f.kind === "custom" ? "<small>custom</small>" : `<small>${f.count}/${n}${f.constant ? " · same in all" : ""}</small>`}</label>`).join("");
+  $("#extractBtn").disabled = !fields.some(f => f.on) || !docs.some(d => d.lines.length);
+}
+$("#fields").addEventListener("change", e => { const i = e.target.dataset.i; if (i != null) { fields[i].on = e.target.checked; renderFields(); } });
+$("#addField").onclick = () => {
+  const label = $("#custom").value.trim(); if (!label) return;
+  const key = normKey(label);
+  if (!fields.some(f => f.key === key)) fields.push({ key, label, count: 0, kind: "custom", on: true });
+  $("#custom").value = ""; renderFields();
+};
+$("#custom").addEventListener("keydown", e => { if (e.key === "Enter") $("#addField").click(); });
+
+// ---------------- extraction + validation ----------------
+function validate(fieldKey, value) {
+  const k = fieldKey.replace(/^~/, "");
+  if (/age\b|^age/.test(k)) { const n = +value.replace(/[^\d.]/g, ""); return value && /^\d{1,3}(\s*(yrs?|years))?$/i.test(value.trim()) && n > 0 && n < 120 ? "" : "not a valid age"; }
+  if (/e ?mail/.test(k)) return /^[\w.+-]+@[\w-]+\.[\w.-]+$/.test(value) ? "" : "not a valid email";
+  if (/phone|mobile|contact/.test(k)) return /^\+?[\d\s-]{10,16}$/.test(value) && value.replace(/\D/g, "").length >= 10 ? "" : "not a valid phone number";
+  if (/date|dob|birth/.test(k)) return !isNaN(Date.parse(value.replace(/(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/, "$3-$2-$1"))) ? "" : "not a recognisable date";
+  if (/amount|total|price|salary|fee/.test(k)) return /\d/.test(value) ? "" : "no number found";
+  if (k === "pan") return /^[A-Z]{5}\d{4}[A-Z]$/.test(value) ? "" : "PAN format invalid";
+  if (/pin ?code|pincode/.test(k)) return /^[1-9]\d{5}$/.test(value) ? "" : "PIN code invalid";
+  return "";
+}
+function extract(doc, field) {
+  if (field.kind === "detector") {
+    const m = doc.text.match(field.det.re);
+    return m ? { value: m[0].trim(), status: "ok" } : { value: "", status: "missing", note: "Not found" };
+  }
+  const ps = pairs(doc);
+  const p = ps.find(x => x.key === field.key) || ps.find(x => x.key.includes(field.key) || field.key.includes(x.key));
+  if (!p) return { value: "", status: "missing", note: "Not found in document" };
+  let value = p.value;
+  if (!value) { // value may be on the next line
+    const next = doc.lines[p.line + 1]?.text || "";
+    if (next && !LABEL_LINE.test(next)) value = next.trim();
+  }
+  if (!value) return { value: "", status: "missing", note: "Label present, value empty" };
+  const problem = validate(field.key, value);
+  const junk = (value.match(/[^\w\s@.,:\/()+&'-]/g) || []).length / value.length > 0.15;
+  if (problem) return { value, status: "unclear", note: problem };
+  if (p.conf < 75 || junk) return { value, status: "unclear", note: `low OCR confidence (${Math.round(p.conf)}%)` };
+  return { value, status: "ok" };
+}
+$("#extractBtn").onclick = () => {
+  const chosen = fields.filter(f => f.on);
+  results = docs.filter(d => d.lines.length).map(d => ({ doc: d, cells: chosen.map(f => extract(d, f)) }));
+  const flagged = results.reduce((s, r) => s + r.cells.filter(c => c.status !== "ok").length, 0);
+  $("#summary").textContent = `${results.length} documents × ${chosen.length} fields · ${flagged} cell${flagged === 1 ? "" : "s"} flagged for review`;
+  $("#table").innerHTML = `<thead><tr><th>Source file</th><th>Read as</th>${chosen.map(f => `<th>${esc(f.label.replace(" (detected)", ""))}</th>`).join("")}</tr></thead><tbody>` +
+    results.map(r => `<tr><td>${esc(r.doc.name)}</td><td>${r.doc.method === "ocr" ? "OCR" : "Text"}</td>${r.cells.map(c => `<td class="${c.status === "ok" ? "" : c.status}">${esc(c.value) || "—"}${c.note ? `<small>${esc(c.note)}</small>` : ""}</td>`).join("")}</tr>`).join("") + "</tbody>";
+  $("#resultCard").classList.remove("hidden");
+  $("#resultCard").scrollIntoView({ behavior: "smooth", block: "start" });
+};
+
+// ---------------- Excel export (highlighted cells + review notes) ----------------
+$("#xlsxBtn").onclick = async () => {
+  const chosen = fields.filter(f => f.on);
+  const wb = new ExcelJS.Workbook(); const ws = wb.addWorksheet("Extracted");
+  ws.addRow(["Source file", "Read as", ...chosen.map(f => f.label.replace(" (detected)", "")), "Needs review"]);
+  ws.getRow(1).font = { bold: true }; ws.views = [{ state: "frozen", ySplit: 1 }];
+  const fill = argb => ({ type: "pattern", pattern: "solid", fgColor: { argb } });
+  for (const r of results) {
+    const row = ws.addRow([r.doc.name, r.doc.method === "ocr" ? "OCR" : "Text", ...r.cells.map(c => c.value || null),
+      r.cells.filter(c => c.status !== "ok").length ? "Yes" : ""]);
+    r.cells.forEach((c, i) => {
+      if (c.status === "ok") return;
+      const cell = row.getCell(i + 3);
+      cell.fill = fill(c.status === "missing" ? "FFFFF2CC" : "FFFFC7CE");
+      cell.note = (c.status === "missing" ? "Review: " : "Check: ") + c.note;
+    });
+  }
+  ws.columns.forEach(col => { let w = 10; col.eachCell({ includeEmpty: true }, c => { w = Math.max(w, String(c.value ?? "").length + 2); }); col.width = Math.min(w, 45); });
+  const legend = wb.addWorksheet("Legend");
+  legend.addRows([["Colour", "Meaning"], ["Yellow", "Value not found in the document: left blank for review"], ["Red", "Value found but failed a check (format) or had low OCR confidence"]]);
+  legend.getCell("A2").fill = fill("FFFFF2CC"); legend.getCell("A3").fill = fill("FFFFC7CE"); legend.getRow(1).font = { bold: true }; legend.columns = [{ width: 10 }, { width: 70 }];
+  const blob = new Blob([await wb.xlsx.writeBuffer()], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "extracted_data.xlsx"; a.click();
+};
+
+// ---------------- sample documents ----------------
+const PEOPLE = [
+  { Name: "Priya Sharma", Age: "29", Location: "Jaipur, Rajasthan", Email: "priya.sharma@example.com", Phone: "+91 98290 11223", "Date of Application": "12/11/2026", "Policy Number": "LIC-448812" },
+  { Name: "Rahul Verma", Age: "41", Location: "Lucknow, Uttar Pradesh", Email: "rahul.v@example.in", Phone: "+91 94150 77881", "Date of Application": "14/11/2026", "Policy Number": "LIC-448907" },
+  { Name: "Ananya Iyer", Age: "", Location: "Chennai, Tamil Nadu", Email: "ananya.iyer@example.com", Phone: "+91 98400 33442", "Date of Application": "15/11/2026", "Policy Number": "LIC-449011" },
+  { Name: "Mohammed Arif", Age: "35", Location: "Hyderabad, Telangana", Email: "arif.m(at)example.com", Phone: "+91 90000 55667", "Date of Application": "18/11/2026", "Policy Number": "LIC-449120" },
+  { Name: "Gurpreet Kaur", Age: "52", Location: "Ludhiana, Punjab", Email: "gurpreet.k@example.com", Phone: "+91 98140 22119", "Date of Application": "21/11/2026" },
+];
+function samplePdf(p, i) {
+  const doc = new jspdf.jsPDF();
+  doc.setFontSize(16); doc.text("Policy Application Form", 20, 22);
+  doc.setFontSize(10); doc.text(`Ref: APP-2026-${1040 + i}`, 20, 30);
+  doc.setFontSize(12);
+  let y = 44;
+  for (const [k, v] of Object.entries(p)) { doc.text(`${k}: ${v}`, 20, y); y += 10; }
+  doc.text("Declaration: I confirm the above details are true.", 20, y + 8);
+  return new File([doc.output("blob")], `application_${i + 1}_${p.Name.split(" ")[0].toLowerCase()}.pdf`, { type: "application/pdf" });
+}
+async function sampleScan() {
+  const c = document.createElement("canvas"); c.width = 1240; c.height = 900; const g = c.getContext("2d");
+  g.fillStyle = "#f4f1ea"; g.fillRect(0, 0, c.width, c.height);
+  for (let i = 0; i < 2500; i++) { g.fillStyle = `rgba(0,0,0,${Math.random() * 0.06})`; g.fillRect(Math.random() * c.width, Math.random() * c.height, 2, 2); }
+  g.save(); g.translate(60, 40); g.rotate(-0.006); g.fillStyle = "#222";
+  g.font = "bold 44px Arial"; g.fillText("Policy Application Form", 0, 60);
+  g.font = "34px Arial";
+  const rows = ["Name: Sunita Deshmukh", "Age: 47", "Location: Pune, Maharashtra", "Email: sunita.d@example.com", "Phone: +91 98220 66554", "Date of Application: 24/11/2026", "Policy Number: LIC-449305"];
+  rows.forEach((t, k) => g.fillText(t, 0, 150 + k * 80)); g.restore();
+  const blob = await new Promise(r => c.toBlob(r, "image/png"));
+  return new File([blob], "scanned_form_sunita.png", { type: "image/png" });
+}
+$("#sampleBtn").onclick = async () => {
+  $("#sampleBtn").disabled = true;
+  await addFiles([...PEOPLE.map(samplePdf), await sampleScan()]);
+  $("#sampleBtn").disabled = false;
+};
+
+// ---------------- wiring ----------------
+$("#file").onchange = e => addFiles(e.target.files);
+const drop = $("#drop");
+drop.ondragover = e => { e.preventDefault(); drop.classList.add("over"); };
+drop.ondragleave = () => drop.classList.remove("over");
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove("over"); addFiles(e.dataTransfer.files); };
+</script>
+</body>
+</html>
