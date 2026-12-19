@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Scrap Order Assistant</title>
+<meta name="description" content="WhatsApp order and dispatch assistant for a scrap trading business: captures orders, asks for missing details, reads weighbridge slips, logs everything to sheets and sends status updates. Working simulation." />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚛</text></svg>" />
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<style>
+:root{--bg:#f3f4f1;--surface:#fff;--surface-2:#f0f2ee;--text:#151a16;--muted:#5f6a62;--border:#dde2db;--accent:#128c7e;--accent-2:#25d366;--chat-bg:#efeae2;--in:#fff;--out:#d9fdd3;--sheet-head:#f1f3f4;--sheet-grid:#e2e3e3;--warn-bg:#fff4d6;--warn:#9a6a00;--ok-bg:#e6f4ea;--ok:#137333;--shadow:0 1px 2px rgba(0,0,0,.04),0 6px 18px rgba(0,0,0,.05)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f1311;--surface:#171c19;--surface-2:#1f2622;--text:#e6ece8;--muted:#9aa79f;--border:#2b332e;--accent:#25b39e;--chat-bg:#0b141a;--in:#202c33;--out:#005c4b;--sheet-head:#232a26;--sheet-grid:#2e3631;--warn-bg:#3a2f12;--warn:#f0c060;--ok-bg:#16301f;--ok:#7dd99a;--shadow:none}}
+:root[data-theme=dark]{--bg:#0f1311;--surface:#171c19;--surface-2:#1f2622;--text:#e6ece8;--muted:#9aa79f;--border:#2b332e;--accent:#25b39e;--chat-bg:#0b141a;--in:#202c33;--out:#005c4b;--sheet-head:#232a26;--sheet-grid:#2e3631;--warn-bg:#3a2f12;--warn:#f0c060;--ok-bg:#16301f;--ok:#7dd99a;--shadow:none}
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text)}
+.wrap{max-width:1280px;margin:0 auto;padding:0 16px}
+header{background:var(--surface);border-bottom:1px solid var(--border)}
+header .wrap{display:flex;align-items:center;gap:12px;min-height:58px;flex-wrap:wrap;padding-top:8px;padding-bottom:8px}
+h1{font-size:18px;margin:0}h1 span{color:var(--muted);font-weight:500;font-size:14px;margin-left:6px}
+.note{color:var(--muted);font-size:13px;margin:14px 0 0;max-width:980px}
+.layout{display:grid;grid-template-columns:380px 1fr;gap:16px;margin:14px 0 28px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow);min-width:0}
+.btn{font:inherit;font-weight:600;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:10px;padding:7px 12px;cursor:pointer}
+.btn:hover{border-color:var(--accent)}.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn.sm{font-size:13px;padding:5px 10px}
+/* phone */
+.phone{display:flex;flex-direction:column;height:720px;overflow:hidden}
+.ph-head{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--accent);color:#fff;border-radius:14px 14px 0 0}
+.avatar{width:36px;height:36px;border-radius:50%;background:#fff3;display:grid;place-items:center;font-size:18px}
+.ph-head b{display:block;font-size:15px}.ph-head small{opacity:.85}
+.chat{flex:1;overflow-y:auto;background:var(--chat-bg);padding:12px 10px;display:flex;flex-direction:column;gap:6px}
+.msg{max-width:84%;min-width:96px;padding:7px 9px 18px;border-radius:9px;position:relative;white-space:pre-wrap;word-wrap:break-word;font-size:14px;box-shadow:0 1px 1px rgba(0,0,0,.08)}
+.msg.in{align-self:flex-start;background:var(--in);border-top-left-radius:2px}
+.msg.out{align-self:flex-end;background:var(--out);border-top-right-radius:2px}
+.msg time{position:absolute;right:8px;bottom:3px;font-size:10.5px;color:var(--muted)}
+.msg img{display:block;max-width:100%;border-radius:6px;margin-bottom:4px}
+.msg.sys{align-self:center;background:#ffffffb0;color:#54656f;font-size:12px;padding:4px 10px;border-radius:7px;box-shadow:none}
+.typing{align-self:flex-start;background:var(--in);padding:8px 12px;border-radius:9px;font-size:13px;color:var(--muted)}
+.quick{display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px;background:var(--surface-2);border-top:1px solid var(--border)}
+.quick .btn{font-size:12.5px;padding:5px 10px;border-radius:99px}
+.compose{display:flex;gap:6px;padding:8px 10px;background:var(--surface-2)}
+.compose input{flex:1;min-width:0;font:inherit;padding:9px 12px;border-radius:99px;border:1px solid var(--border);background:var(--surface);color:var(--text)}
+.compose .send{border-radius:50%;width:40px;height:40px;padding:0;background:var(--accent);color:#fff;border:0;font-size:18px;cursor:pointer}
+.attach{width:40px;height:40px;display:grid;place-items:center;border-radius:50%;cursor:pointer;font-size:18px}
+/* sheets */
+.sheets{display:flex;flex-direction:column;min-height:720px}
+.sh-head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--border);flex-wrap:wrap}
+.sh-head h2{font-size:15px;margin:0;display:flex;align-items:center;gap:8px}
+.sh-head .actions{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+.grid-wrap{flex:1;overflow:auto}
+table{border-collapse:collapse;font-size:12.5px;min-width:100%}
+th,td{border:1px solid var(--sheet-grid);padding:5px 8px;white-space:nowrap;text-align:left;vertical-align:top}
+th{background:var(--sheet-head);font-weight:600;color:var(--muted);position:sticky;top:0;z-index:1}
+td.rn,th.rn{background:var(--sheet-head);color:var(--muted);text-align:center;width:34px}
+tr.new td{animation:flash 1.6s ease-out}
+@keyframes flash{from{background:#fff59d}to{background:transparent}}
+td select{font:inherit;font-size:12px;border:1px solid var(--border);border-radius:6px;padding:2px 4px;background:var(--surface);color:var(--text)}
+.pill{display:inline-block;font-size:11px;font-weight:700;padding:1px 7px;border-radius:99px}
+.pill.ok{background:var(--ok-bg);color:var(--ok)}.pill.warn{background:var(--warn-bg);color:var(--warn)}
+.tabs{display:flex;gap:2px;padding:0 8px;border-top:1px solid var(--border);background:var(--sheet-head);overflow-x:auto}
+.tab{font:inherit;font-size:13px;border:0;background:transparent;color:var(--muted);padding:8px 14px;cursor:pointer;border-top:3px solid transparent;white-space:nowrap}
+.tab.on{color:var(--accent);border-top-color:var(--accent);background:var(--surface);font-weight:600}
+.empty{padding:26px;color:var(--muted);text-align:center}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:12px 14px;font-size:12.5px;border-top:1px solid var(--border)}
+.node{border:1px solid var(--border);border-radius:8px;padding:4px 9px;background:var(--surface-2)}
+.arrow{color:var(--muted)}
+.muted{color:var(--muted)}
+@media(max-width:980px){.layout{grid-template-columns:1fr}.phone{height:620px}.sheets{min-height:480px}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>🚛 Scrap Order Assistant <span>WhatsApp + Google Sheets · working simulation</span></h1>
+</div></header>
+
+<main class="wrap">
+  <p class="note">The left is the customer's WhatsApp. The right is your Google Sheet. Send an order the way customers really write it: the assistant asks only for what's missing, confirms, and saves the order. A weighbridge (kanta) slip photo is read and matched to its order. Change a status in the sheet and the customer gets a WhatsApp update.
+  <br/><b>Simulation note:</b> the real build runs on the <b>WhatsApp Business Cloud API + n8n + GPT-4o + Google Sheets</b>. In this browser demo, a rule-based parser stands in for GPT-4o (it understands English and Hinglish; GPT-4o also handles Hindi and Punjabi script), in-browser OCR stands in for GPT-4o Vision, and nothing is sent to WhatsApp.</p>
+
+  <div class="layout">
+    <section class="card phone" aria-label="Customer WhatsApp chat">
+      <div class="ph-head"><div class="avatar">🏭</div><div><b>Mehta Scrap Traders</b><small>Business account · online</small></div></div>
+      <div class="chat" id="chat"></div>
+      <div class="quick" id="quick"></div>
+      <form class="compose" id="compose">
+        <label class="attach" title="Send a weighbridge slip photo">📎<input type="file" id="slipFile" accept="image/*" hidden /></label>
+        <input id="text" placeholder="Type a message… e.g. 10 ton HMS @ 38/kg" autocomplete="off" />
+        <button class="send" aria-label="Send">➤</button>
+      </form>
+    </section>
+
+    <section class="card sheets" aria-label="Google Sheet">
+      <div class="sh-head">
+        <h2>📗 Scrap Orders 2026 <span class="muted" style="font-weight:400;font-size:13px">(Google Sheet)</span></h2>
+        <div class="actions">
+          <button class="btn sm" id="exportShkun">⬇ Export for Shkun ERP (CSV)</button>
+          <button class="btn sm" id="reset">Reset demo</button>
+        </div>
+      </div>
+      <div class="grid-wrap" id="grid"></div>
+      <div class="tabs" id="tabs"></div>
+      <div class="flow" aria-label="Production workflow">
+        <b style="margin-right:4px">Production n8n flow:</b>
+        <span class="node">WhatsApp trigger</span><span class="arrow">→</span><span class="node">Text or image?</span><span class="arrow">→</span>
+        <span class="node">GPT-4o: extract and ask</span><span class="arrow">/</span><span class="node">GPT-4o Vision: read slip</span><span class="arrow">→</span>
+        <span class="node">Google Sheets: save and match</span><span class="arrow">→</span><span class="node">WhatsApp reply</span>
+        <span class="muted">· Sheet status change → WhatsApp template update</span>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const nowT = () => new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
+const today = () => new Date().toLocaleDateString("en-IN");
+const inr = n => "₹" + Math.round(n).toLocaleString("en-IN");
+const PROFILE = "Gurpreet Singh";   // WhatsApp profile name (delivered by the Cloud API)
+const PHONE = "+91 98140 22119";
+
+// ---------------- sheet data ----------------
+let orders = [], slips = [], log = [], seq = 0, tab = "Orders";
+const STATUSES = ["Confirmed", "Vehicle dispatched", "At weighbridge", "Delivered", "Invoiced", "Cancelled"];
+
+// ---------------- conversation state ----------------
+const FIELDS = [
+  ["name", "Customer / firm name"], ["scrap", "Scrap type"], ["qty", "Quantity"], ["rate", "Rate"],
+  ["address", "Pickup / delivery address"], ["vehicle", "Vehicle number"], ["driver", "Driver contact"],
+  ["payment", "Payment terms"], ["gst", "GST details"], ["notes", "Special instructions"]
+];
+const ASK = {
+  name: "your firm name (as on the bill)", scrap: "the scrap type (e.g. HMS 1&2, CI scrap, turnings)",
+  qty: "the quantity (in tons or kg)", rate: "the rate (₹ per kg or per ton)", address: "the pickup or delivery address",
+  vehicle: "the vehicle number", driver: "the driver's mobile number", payment: "the payment terms (advance / on delivery / credit days)",
+  gst: "your GSTIN (or reply \"unregistered\")", notes: "any special instructions (reply \"none\" if not)"
+};
+let conv = fresh();
+function fresh() { return { data: { name: PROFILE }, asked: [], awaitingConfirm: false, nameConfirmed: false }; }
+
+// ---------------- the extractor (stands in for GPT-4o) ----------------
+const SCRAP = [[/hms\s*1\s*(?:&|and|\+)\s*2|hms\s*1\/2/i, "HMS 1&2"], [/hms\s*-?\s*1\b/i, "HMS 1"], [/hms\s*-?\s*2\b/i, "HMS 2"], [/\bhms\b/i, "HMS"],
+  [/cast\s*iron|\bci\s*scrap/i, "CI Scrap"], [/boring/i, "CI Borings"], [/turning/i, "MS Turnings"], [/shred/i, "Shredded Scrap"],
+  [/sariya|rebar|tmt/i, "Rebar (Sariya)"], [/plate\s*cutting|cuttings?/i, "Plate Cuttings"], [/ms\s*scrap|mild\s*steel/i, "MS Scrap"],
+  [/melting/i, "Melting Scrap"], [/\btin\b/i, "Tin Scrap"]];
+const VEH = /\b([A-Z]{2})[\s-]?(\d{1,2})[\s-]?([A-Z]{1,3})[\s-]?(\d{3,4})\b/i;
+const MOB = /(?:\+?91[\s-]?)?\b([6-9]\d{4})[\s-]?(\d{5})\b/;
+const GSTIN = /\b(\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z])\b/i;
+function extract(text, expecting) {
+  let t = " " + text.replace(/\s+/g, " ").trim() + " ";
+  const f = {};
+  const take = re => { const m = t.match(re); if (m) t = t.replace(m[0], " "); return m; };
+  // GSTIN and vehicle first (they contain digits other rules would grab)
+  let m = take(GSTIN); if (m) f.gst = m[1].toUpperCase();
+  else if (/\b(un-?registered|no gst|gst nahi|without gst)\b/i.test(t)) f.gst = "Unregistered";
+  m = take(VEH); if (m) f.vehicle = `${m[1]} ${m[2]} ${m[3]} ${m[4]}`.toUpperCase();
+  m = take(MOB); if (m) f.driver = `+91 ${m[1]} ${m[2]}`;
+  // rate before quantity ("38.50/kg" must not become a quantity)
+  m = take(/(?:@|rate\s*(?:is|:|-)?|rs\.?|₹|inr)\s*(\d+(?:\.\d+)?)\s*(?:\/|per|a)?\s*(kg|kilo|ton|tonne|mt)?/i)
+    || take(/(\d+(?:\.\d+)?)\s*(?:rs|₹|rupees)?\s*(?:\/|per)\s*(kg|kilo|ton|tonne|mt)\b/i);
+  if (m) { const v = +m[1], unit = (m[2] || (v > 500 ? "ton" : "kg")).toLowerCase(); f.rate = /ton|mt/.test(unit) ? v / 1000 : v; }
+  m = take(/(\d+(?:\.\d+)?)\s*(mt|metric tons?|tons?|tonnes?|t\b|kgs?|kilos?|quintals?|qtls?)/i);
+  if (m) { const v = +m[1], u = m[2].toLowerCase(); f.qty = /^(kg|kilo)/.test(u) ? v / 1000 : /^q/.test(u) ? v / 10 : v; }
+  for (const [re, name] of SCRAP) if (re.test(t)) { f.scrap = name; break; }
+  m = t.match(/(?:pick\s*-?up|lift|uthana|collect)\s*(?:from|at|:)?\s*([^.;\n]+?)(?=\s+(?:vehicle|gaadi|driver|payment|gst|rate|@)\b|[.;\n]|\s*$)/i);
+  if (m) f.address = "Pickup: " + m[1].trim().replace(/[,\s]+$/, "");
+  m = t.match(/(?:deliver(?:y)?\s*(?:to|at)|drop\s*(?:at|to)|address\s*[:\-])\s*([^.;\n]+?)(?=\s+(?:vehicle|gaadi|driver|payment|gst|rate|@)\b|[.;\n]|\s*$)/i);
+  if (m) f.address = (/deliver|drop/i.test(m[0]) ? "Delivery: " : "") + m[1].trim().replace(/[,\s]+$/, "");
+  m = t.match(/(advance|full advance|50%\s*advance|cash on delivery|\bcod\b|against delivery|on delivery|(\d+)\s*days?\s*credit|credit\s*(?:of\s*)?(\d+)\s*days?|rtgs|neft|immediate payment|same day payment)/i);
+  if (m) f.payment = m[2] || m[3] ? `${m[2] || m[3]} days credit` : m[1].replace(/\bcod\b/i, "Cash on delivery").replace(/^./, c => c.toUpperCase());
+  m = t.match(/(?:firm|company|name)\s*(?:is|:|-)\s*([A-Za-z][\w&.' ]{2,40}?)(?=[,.;\n]|\s*$)/i) || t.match(/(?:this is|i am|main)\s+([A-Z][\w&.' ]{2,40}?)(?=\s+(?:from|here|hoon|bol)|[,.;\n]|\s*$)/);
+  if (m) f.name = m[1].trim();
+  m = t.match(/(?:note|instructions?|special)\s*[:\-]\s*([^\n]+)/i); if (m) f.notes = m[1].trim();
+  // Bare answers to the question we just asked
+  const bare = text.trim();
+  if (expecting.includes("notes") && !f.notes && /^(none|no|nahi|nothing|na|no instructions?|no special instructions?)\.?$/i.test(bare)) f.notes = "None";
+  else if (expecting.length === 1 && !f[expecting[0]] && bare.length > 1 && !/^(yes|y|ok|haan|ha|confirm)/i.test(bare)) {
+    const k = expecting[0];
+    if (["name", "address", "payment", "notes", "scrap"].includes(k)) f[k] = k === "address" && !/^(pickup|delivery)/i.test(bare) ? "Pickup: " + bare : bare;
+  }
+  return f;
+}
+
+// ---------------- chat rendering ----------------
+function addMsg(side, html, opts = {}) {
+  const d = document.createElement("div");
+  d.className = "msg " + side; d.innerHTML = html + `<time>${nowT()}${side === "out" ? " ✓✓" : ""}</time>`;
+  $("#chat").appendChild(d); $("#chat").scrollTop = 1e9;
+  log.push({ time: new Date().toLocaleString("en-IN"), dir: side === "out" ? "Customer → Bot" : "Bot → Customer", text: opts.logText || d.textContent.replace(/\d{1,2}:\d{2}.*$/, "").trim() });
+  if (tab === "Message log") renderSheet();
+}
+function sys(text) { const d = document.createElement("div"); d.className = "msg sys"; d.textContent = text; $("#chat").appendChild(d); }
+async function botSay(html, delay = 650) {
+  const t = document.createElement("div"); t.className = "typing"; t.textContent = "typing…";
+  $("#chat").appendChild(t); $("#chat").scrollTop = 1e9;
+  await new Promise(r => setTimeout(r, delay)); t.remove(); addMsg("in", html);
+}
+
+// ---------------- conversation logic ----------------
+const fmtQty = q => `${+q.toFixed(3)} MT`;
+const fmtRate = r => `₹${+r.toFixed(2)}/kg`;
+function summary(d) {
+  return `*Please confirm your order:*\n` +
+    `• Firm: ${esc(d.name)}\n• Scrap: ${esc(d.scrap)}\n• Quantity: ${fmtQty(d.qty)}\n• Rate: ${fmtRate(d.rate)}  (≈ ${inr(d.qty * 1000 * d.rate)})\n` +
+    `• ${esc(d.address)}\n• Vehicle: ${esc(d.vehicle)}\n• Driver: ${esc(d.driver)}\n• Payment: ${esc(d.payment)}\n• GST: ${esc(d.gst)}\n• Instructions: ${esc(d.notes)}\n\n` +
+    `Reply *YES* to confirm, or tell me what to change.`;
+}
+async function onCustomerText(text) {
+  addMsg("out", esc(text));
+  if (conv.awaitingConfirm && /^(yes|y|ok|okay|haan|ha|confirm(ed)?|theek hai|done)\b/i.test(text.trim())) return confirmOrder();
+  const found = extract(text, conv.asked);
+  const before = { ...conv.data };
+  Object.assign(conv.data, found);
+  if (found.name) conv.nameConfirmed = true;
+  const changed = Object.keys(found).filter(k => found[k] !== before[k]);
+  const missing = FIELDS.map(f => f[0]).filter(k => conv.data[k] == null || conv.data[k] === "");
+  if (!changed.length && !conv.awaitingConfirm) {
+    conv.asked = missing.slice(0, 2);
+    return botSay(`Sorry, I couldn't pick that up. Could you share ${conv.asked.map(k => ASK[k]).join(" and ")}?`);
+  }
+  if (missing.length) {
+    conv.awaitingConfirm = false;
+    conv.asked = missing.slice(0, 2);
+    const got = changed.filter(k => k !== "name" || conv.nameConfirmed).map(k => FIELDS.find(f => f[0] === k)[1]).map(l => /^[A-Z]{2}/.test(l) ? l : l.toLowerCase());
+    const intro = got.length ? `Noted ✅ ${got.join(", ")}.` : "Thanks!";
+    return botSay(`${intro}\nPlease also share ${conv.asked.map(k => ASK[k]).join(" and ")}.`);
+  }
+  conv.asked = []; conv.awaitingConfirm = true;
+  return botSay(summary(conv.data).replace(/\*(.+?)\*/g, "<b>$1</b>"));
+}
+async function confirmOrder() {
+  const d = conv.data;
+  const o = { id: `SO-2026-${String(++seq).padStart(4, "0")}`, date: today(), ...d, status: "Confirmed", slip: "", net: "", phone: PHONE, isNew: true };
+  orders.push(o); conv = fresh();
+  tab = "Orders"; renderTabs(); renderSheet();
+  await botSay(`✅ Order <b>${o.id}</b> confirmed and saved.\nWe'll message you when the vehicle is dispatched. You can send the kanta (weighbridge) slip photo here after weighing.`);
+  renderQuick();
+}
+// ---------------- weighbridge slip (stands in for GPT-4o Vision) ----------------
+let ocr = null;
+async function readSlip(fileOrCanvas, previewUrl) {
+  addMsg("out", `<img src="${previewUrl}" alt="Weighbridge slip photo" />Kanta slip`, { logText: "[photo] Kanta slip" });
+  const t = document.createElement("div"); t.className = "typing"; t.textContent = "reading slip…"; $("#chat").appendChild(t); $("#chat").scrollTop = 1e9;
+  try {
+    if (!ocr) ocr = await Tesseract.createWorker("eng");
+    const { data } = await ocr.recognize(fileOrCanvas);
+    t.remove();
+    const txt = data.text, conf = data.confidence;
+    const num = re => { const m = txt.match(re); return m ? +m[1].replace(/[,\s]/g, "") : null; };
+    const s = {
+      slipNo: (txt.match(/slip\s*(?:no|number)?\.?\s*[:#]?\s*([A-Z0-9-]{3,})/i) || [])[1] || "",
+      date: (txt.match(/date\s*:?\s*([\d\/.-]{8,10})/i) || [])[1] || "",
+      vehicle: ((txt.match(VEH) || []).slice(1, 5).join(" ") || "").toUpperCase(),
+      material: ((txt.match(/material\s*:?\s*([^\n]+)/i) || [])[1] || "").trim(),
+      gross: num(/gross\s*(?:wt|weight)?\.?\s*:?\s*([\d,]+)/i), tare: num(/tare\s*(?:wt|weight)?\.?\s*:?\s*([\d,]+)/i), net: num(/net\s*(?:wt|weight)?\.?\s*:?\s*([\d,]+)/i),
+      conf: Math.round(conf)
+    };
+    const problems = [];
+    if (s.gross == null || s.tare == null || s.net == null) problems.push("a weight could not be read");
+    else if (Math.abs(s.gross - s.tare - s.net) > 10) problems.push(`gross − tare (${s.gross - s.tare}) ≠ net (${s.net})`);
+    if (conf < 70) problems.push(`low image clarity (${Math.round(conf)}%)`);
+    const order = orders.find(o => o.vehicle.replace(/\s/g, "") === s.vehicle.replace(/\s/g, "") && !o.slip);
+    if (!order) problems.push("no open order with this vehicle number");
+    const row = { ...s, order: order?.id || "", status: problems.length ? "Needs review" : "Matched", problems: problems.join("; "), isNew: true };
+    slips.push(row);
+    if (order && !problems.length) {
+      Object.assign(order, { slip: s.slipNo, net: s.net, status: "At weighbridge", isNew: true });
+      order.amount = s.net * order.rate;
+    }
+    tab = "Weighbridge slips"; renderTabs(); renderSheet();
+    if (!problems.length) await botSay(`📄 Slip <b>${esc(s.slipNo)}</b> received for order <b>${order.id}</b>.\nVehicle ${esc(s.vehicle)} · Gross ${s.gross.toLocaleString("en-IN")} kg · Tare ${s.tare.toLocaleString("en-IN")} kg · <b>Net ${s.net.toLocaleString("en-IN")} kg</b>\nAmount at ${fmtRate(order.rate)}: <b>${inr(order.amount)}</b>`, 200);
+    else await botSay(`📄 Thanks, slip received. Our team will check it shortly (${esc(problems.join("; "))}).`, 200);
+  } catch (e) { t.remove(); await botSay("Sorry, I couldn't read that photo. Please send a clearer picture of the slip.", 200); }
+  renderQuick();
+}
+function sampleSlipCanvas() {
+  const o = orders.find(x => !x.slip) || { vehicle: "PB 10 CX 4521", scrap: "HMS 1&2" };
+  const c = document.createElement("canvas"); c.width = 900; c.height = 700; const g = c.getContext("2d");
+  g.fillStyle = "#fbf8ef"; g.fillRect(0, 0, c.width, c.height);
+  for (let i = 0; i < 1800; i++) { g.fillStyle = `rgba(0,0,0,${Math.random() * .05})`; g.fillRect(Math.random() * 900, Math.random() * 700, 2, 2); }
+  g.fillStyle = "#1d1d1d"; g.font = "bold 38px Courier New, monospace"; g.fillText("SHREE BALAJI DHARAM KANTA", 70, 70);
+  g.font = "26px Courier New, monospace"; g.fillText("Focal Point, Ludhiana  Ph 0161-2670000", 110, 110);
+  g.fillRect(60, 130, 780, 3);
+  const lines = [`Slip No: KT-4471`, `Date: ${new Date().toLocaleDateString("en-GB")}`, `Vehicle No: ${o.vehicle}`, `Material: ${o.scrap}`, `Gross Wt: 26,340 kg`, `Tare Wt: 14,480 kg`, `Net Wt: 11,860 kg`];
+  g.font = "32px Courier New, monospace"; lines.forEach((l, i) => g.fillText(l, 80, 190 + i * 62));
+  g.fillRect(60, 640, 780, 2);
+  return c;
+}
+
+// ---------------- sheet rendering ----------------
+function renderTabs() {
+  $("#tabs").innerHTML = ["Orders", "Weighbridge slips", "Message log"].map(t => `<button class="tab ${t === tab ? "on" : ""}" data-tab="${t}">${t}${t === "Orders" ? ` (${orders.length})` : t === "Weighbridge slips" ? ` (${slips.length})` : ""}</button>`).join("");
+}
+function renderSheet() {
+  let cols, rows;
+  if (tab === "Orders") {
+    cols = ["Order ID", "Date", "Customer", "WhatsApp", "Scrap type", "Qty (MT)", "Rate (₹/kg)", "Amount (₹)", "Pickup / delivery", "Vehicle", "Driver", "Payment", "GSTIN", "Instructions", "Status", "Slip no.", "Net wt (kg)"];
+    rows = orders.map((o, i) => ({ isNew: o.isNew, cells: [o.id, o.date, o.name, o.phone, o.scrap, +o.qty.toFixed(3), +o.rate.toFixed(2), (o.amount || o.qty * 1000 * o.rate).toLocaleString("en-IN", { maximumFractionDigits: 0 }) + (o.amount ? "" : " (est.)"), o.address, o.vehicle, o.driver, o.payment, o.gst, o.notes,
+      `<select data-status="${i}">${STATUSES.map(s => `<option ${s === o.status ? "selected" : ""}>${s}</option>`).join("")}</select>`, o.slip, o.net ? o.net.toLocaleString("en-IN") : ""], raw: [14] }));
+  } else if (tab === "Weighbridge slips") {
+    cols = ["Slip no.", "Date", "Vehicle", "Material", "Gross (kg)", "Tare (kg)", "Net (kg)", "Linked order", "Check", "Notes", "Read confidence"];
+    rows = slips.map(s => ({ isNew: s.isNew, cells: [s.slipNo, s.date, s.vehicle, s.material, s.gross?.toLocaleString("en-IN") ?? "", s.tare?.toLocaleString("en-IN") ?? "", s.net?.toLocaleString("en-IN") ?? "", s.order,
+      `<span class="pill ${s.status === "Matched" ? "ok" : "warn"}">${s.status}</span>`, s.problems, s.conf + "%"], raw: [8] }));
+  } else {
+    cols = ["Time", "Direction", "Message"];
+    rows = log.map(l => ({ cells: [l.time, l.dir, l.text.slice(0, 140)], raw: [] }));
+  }
+  const body = rows.length ? rows.map((r, i) => `<tr class="${r.isNew ? "new" : ""}"><td class="rn">${i + 2}</td>${r.cells.map((c, k) => `<td>${r.raw.includes(k) ? c : esc(c)}</td>`).join("")}</tr>`).join("")
+    : `<tr><td class="rn">2</td><td colspan="${cols.length}" class="empty">No rows yet. ${tab === "Orders" ? "Send an order from the WhatsApp side →" : tab === "Weighbridge slips" ? "Send a kanta slip photo after confirming an order." : ""}</td></tr>`;
+  $("#grid").innerHTML = `<table><thead><tr><th class="rn"></th>${cols.map(c => `<th>${c}</th>`).join("")}</tr><tr><td class="rn">1</td>${cols.map(c => `<td style="font-weight:600">${c}</td>`).join("")}</tr></thead><tbody>${body}</tbody></table>`;
+  orders.forEach(o => o.isNew = false); slips.forEach(s => s.isNew = false);
+}
+$("#tabs").addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (b) { tab = b.dataset.tab; renderTabs(); renderSheet(); } });
+$("#grid").addEventListener("change", async e => {
+  const i = e.target.dataset.status; if (i == null) return;
+  const o = orders[i], st = e.target.value; o.status = st;
+  const msgs = {
+    "Vehicle dispatched": `🚛 Update on <b>${o.id}</b>: vehicle ${esc(o.vehicle)} has been dispatched. Driver: ${esc(o.driver)}.`,
+    "At weighbridge": `⚖️ Update on <b>${o.id}</b>: vehicle ${esc(o.vehicle)} is at the weighbridge.`,
+    "Delivered": `✅ Update on <b>${o.id}</b>: material delivered. Thank you!`,
+    "Invoiced": `🧾 Update on <b>${o.id}</b>: invoice raised for ${inr(o.amount || o.qty * 1000 * o.rate)}. Payment terms: ${esc(o.payment)}.`,
+    "Cancelled": `❌ Order <b>${o.id}</b> has been cancelled. Please call us if this is unexpected.`,
+    "Confirmed": `Order <b>${o.id}</b> is confirmed.`
+  };
+  sys(`Sheet updated: ${o.id} → ${st} · sending WhatsApp update`);
+  await botSay(msgs[st], 300);
+});
+
+// ---------------- Shkun ERP export ----------------
+$("#exportShkun").onclick = () => {
+  if (!orders.length) return alert("No orders yet.");
+  const cols = ["Voucher Date", "Party Name", "Party GSTIN", "Item", "Qty (MT)", "Rate (Rs/MT)", "Amount (Rs)", "Vehicle No", "Kanta Slip No", "Net Wt (kg)", "Order Ref", "Payment Terms"];
+  const q = v => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v;
+  const rows = orders.map(o => { const qty = o.net ? o.net / 1000 : o.qty; return [o.date, o.name, o.gst === "Unregistered" ? "" : o.gst, o.scrap, qty.toFixed(3), (o.rate * 1000).toFixed(0), Math.round(qty * 1000 * o.rate), o.vehicle, o.slip, o.net, o.id, o.payment].map(q).join(","); });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([[cols.join(","), ...rows].join("\n")], { type: "text/csv" }));
+  a.download = "shkun_sales_import.csv"; a.click();
+};
+
+// ---------------- quick replies (scripted customer) ----------------
+const SCRIPT = {
+  name: "Firm name: Bajwa Steel Re-rollers", scrap: "HMS 1&2 melting scrap", qty: "12 ton", rate: "Rate 38.50/kg",
+  address: "Pickup from Focal Point Phase 5, Ludhiana", vehicle: "Gaadi PB 10 CX 4521", driver: "Driver Balwinder 98765 43210",
+  payment: "30 days credit", gst: "GST 03AABCM1234F1Z5", notes: "none"
+};
+function renderQuick() {
+  const btns = [];
+  if (!orders.length && !conv.asked.length && !conv.awaitingConfirm) btns.push(["📦 Send sample order", "Hi, 12 ton HMS 1&2 scrap available @ 38.50/kg. Pickup from Focal Point Phase 5, Ludhiana. Payment 30 days credit."]);
+  if (conv.asked.length) {
+    const ans = conv.asked.map(k => SCRIPT[k]).filter(Boolean).join(". ");
+    if (ans) btns.push(["↩ Answer: " + ans.slice(0, 38) + (ans.length > 38 ? "…" : ""), ans]);
+  }
+  if (conv.awaitingConfirm) btns.push(["✔ YES", "YES"], ["✏ Change rate to 39/kg", "Make rate 39/kg"]);
+  if (orders.some(o => !o.slip) && !conv.asked.length && !conv.awaitingConfirm) btns.push(["📷 Send kanta slip photo", "__slip"]);
+  if (orders.length && !conv.asked.length && !conv.awaitingConfirm) btns.push(["📦 New order (Hinglish)", "Bhai 8 ton CI scrap hai, rate 31 per kg, pickup Gill Road Ludhiana, gaadi PB 08 BK 7788, driver 94170 12345, advance payment, unregistered"]);
+  $("#quick").innerHTML = btns.map(([l, v]) => `<button class="btn" data-say="${esc(v)}">${esc(l)}</button>`).join("");
+}
+$("#quick").addEventListener("click", async e => {
+  const b = e.target.closest("[data-say]"); if (!b) return;
+  $("#quick").innerHTML = "";
+  if (b.dataset.say === "__slip") { const c = sampleSlipCanvas(); await readSlip(c, c.toDataURL("image/png")); return; }
+  await onCustomerText(b.dataset.say); renderQuick();
+});
+$("#compose").addEventListener("submit", async e => {
+  e.preventDefault(); const v = $("#text").value.trim(); if (!v) return;
+  $("#text").value = ""; $("#quick").innerHTML = ""; await onCustomerText(v); renderQuick();
+});
+$("#slipFile").onchange = async e => { const f = e.target.files[0]; if (f) { $("#quick").innerHTML = ""; await readSlip(f, URL.createObjectURL(f)); } e.target.value = ""; };
+function reset() {
+  orders = []; slips = []; log = []; seq = 0; conv = fresh(); tab = "Orders"; $("#chat").innerHTML = "";
+  sys("Messages to this business are handled by an automated assistant");
+  addMsg("in", "Namaste 🙏 Welcome to <b>Mehta Scrap Traders</b>.\nSend your scrap order here (type, quantity, rate, pickup address) and I'll take care of the rest. English or Hinglish is fine.");
+  renderTabs(); renderSheet(); renderQuick();
+}
+$("#reset").onclick = reset;
+reset();
+</script>
+</body>
+</html>
